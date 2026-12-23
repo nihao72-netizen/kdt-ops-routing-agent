@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KDT 운영질문 라우팅 에이전트 · 진행 상황</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --card: #ffffff; --ink: #1f2328; --muted: #6a737d; --line: #e2e2de;
+    --done: #2f8a5b; --done-bg: #e3f5ec; --now: #0969da; --now-bg: #e7f0fb;
+    --wait: #6a737d; --wait-bg: #efefed; --warn: #9a6700; --warn-bg: #fff4d6;
+    --lav: #ecebfb; --lav-line: #7c74d6; --dec: #fbeedd;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; line-height: 1.6; font-size: 15px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 0 0 12px; }
+  h3 { font-size: 16px; margin: 22px 0 8px; }
+  p { margin: 6px 0; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .oneliner { margin-top: 14px; font-size: 16px; border-left: 4px solid var(--now); }
+  .oneliner b { color: var(--now); }
+  .section-title { margin: 30px 0 10px; font-size: 17px; font-weight: 700; }
+
+  .badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 9px; border-radius: 999px; white-space: nowrap; }
+  .b-done { color: var(--done); background: var(--done-bg); }
+  .b-now  { color: var(--now);  background: var(--now-bg); }
+  .b-wait { color: var(--wait); background: var(--wait-bg); }
+  .b-warn { color: var(--warn); background: var(--warn-bg); }
+
+  /* ── 가로 단계 (스테퍼) ── */
+  .stepper { display: grid; grid-template-columns: repeat(7, minmax(130px, 1fr)); gap: 0; overflow-x: auto; padding-bottom: 4px; }
+  .step { position: relative; appearance: none; border: 0; background: none; cursor: pointer; padding: 0 6px; text-align: center; font: inherit; color: inherit; }
+  .step::before { content: ""; position: absolute; top: 21px; left: -50%; width: 100%; height: 3px; background: var(--line); z-index: 0; }
+  .step:first-child::before { display: none; }
+  .step.done::before, .step.now::before { background: var(--done); }
+  .step .dot { position: relative; z-index: 1; width: 44px; height: 44px; margin: 0 auto 8px; border-radius: 50%;
+    display: grid; place-items: center; font-weight: 800; font-size: 15px; background: var(--wait-bg); color: var(--wait); border: 3px solid var(--bg); }
+  .step.done .dot { background: var(--done); color: #fff; }
+  .step.now .dot { background: var(--now); color: #fff; }
+  .step .t { font-weight: 700; font-size: 14px; line-height: 1.35; }
+  .step .s { margin-top: 4px; }
+  .step .box { border: 2px solid transparent; border-radius: 12px; padding: 8px 6px 10px; transition: background .15s; }
+  .step:hover .box { background: var(--card); }
+  .step[aria-selected="true"] .box { background: var(--card); border-color: var(--now); box-shadow: 0 2px 8px rgba(9,105,218,.12); }
+  .hint { text-align: center; margin-top: 6px; }
+
+  /* ── 패널 ── */
+  .panel { display: none; margin-top: 16px; }
+  .panel.active { display: block; }
+  .panel-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 860px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+
+  /* 흐름도 */
+  .diagram { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; overflow-x: auto; text-align: center; }
+  .diagram .cap { text-align: left; font-weight: 700; margin-bottom: 6px; }
+  pre.mermaid { margin: 0; background: none; font-size: 13px; text-align: left; white-space: pre-wrap; color: var(--muted); }
+  pre.mermaid[data-processed] { text-align: center; color: inherit; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; justify-content: center; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; border: 1px solid #aaa; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--card); }
+  th, td { text-align: left; padding: 8px 11px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #f1f1ef; font-weight: 700; }
+  .tbl { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .tbl table tr:last-child td { border-bottom: 0; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .stat .v { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .stat .k { color: var(--muted); font-size: 12px; }
+
+  ul.plain { margin: 4px 0; padding-left: 20px; }
+  ul.plain li { margin: 2px 0; }
+  .checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+  .checks li { display: grid; grid-template-columns: 74px 1fr; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+  .checks .d { color: var(--muted); font-size: 13px; }
+  code { font-family: Consolas, "D2Coding", monospace; font-size: 13px; background: #f1f1ef; padding: 1px 5px; border-radius: 5px; }
+  .warnbox { border-left: 4px solid var(--warn); }
+  .note { font-size: 13px; color: var(--muted); }
+
+  /* 데모 화면 스케치 */
+  .mock { border: 2px dashed #c9c9c4; border-radius: 12px; padding: 14px; background: #fff; }
+  .mock .in { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--muted); }
+  .mock .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  .mock .chip { border-radius: 8px; padding: 6px 10px; font-size: 13px; background: #f1f1ef; }
+  .mock .bar { height: 8px; background: #e2e2de; border-radius: 4px; overflow: hidden; width: 140px; display: inline-block; vertical-align: middle; }
+  .mock .bar span { display: block; height: 100%; width: 86%; background: var(--now); }
+  footer { margin-top: 40px; color: var(--muted); font-size: 12px; }
+  table.ev { font-size: 13px; }
+  table.ev td:nth-child(2) { min-width: 190px; }
+  details > summary { cursor: pointer; padding: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+
+  <h1>KDT 운영질문 라우팅 에이전트</h1>
+  <p class="sub">실습 프로젝트 "나만의 라우팅 에이전트" 진행 상황 · 마지막 갱신 2026-12-23</p>
+
+  <div class="card oneliner">
+    나는 <b>3기 수강생의 운영 질문</b>을 <b>출결·일정 / 내 출석 계산 / 공가·휴가 / 장려금·카드·고용형태</b>로 나누고,
+    범주마다 <b>읽는 규정 장이나 쓰는 도구를 다르게</b> 처리한다.
+    운영과 무관한 질문은 <b>범위 밖으로 안내</b>하고, 애매하거나 위험하거나 근거가 없는 질문은 <b>운영 매니저에게 넘긴다</b>.
+  </div>
+
+  <!-- ═════════════ 전체 진행 흐름도 ═════════════ -->
+  <div class="section-title">전체 진행 흐름</div>
+  <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  S1["준비 ①<br/>주제·범주 정하기"]:::dn --> S2["준비 ②<br/>운영 규정 문서"]:::dn
+  S2 --> S3["2. 평가셋 96건<br/>조정용 48 / holdout 48"]:::dn
+  S3 --> R1["3-1. 규칙 라우터<br/>dev F1 0.825"]:::dn
+  S3 --> R2["3-2. LLM 라우터<br/>dev F1 0.937"]:::dn
+  S3 --> R3["3-3. Decisions API<br/>dev F1 0.897"]:::dn
+  R1 --> R4["3-4. 섞는 라우터 4종<br/>③ LLM 범주 + Decisions 개인 사정 ✔ 사용"]:::dn
+  R2 --> R4
+  R3 --> R4
+  R4 --> G["3. gate<br/>dev 정확도 0.979"]:::dn
+  G --> P["4. 범주별 처리<br/>dev 최종 동작 0.979"]:::dn
+  P --> M["5. 측정·개선<br/>처리 성공 dev 0.924 → holdout 0.812"]:::dn
+  M --> D["6. 데모 화면 app.py<br/>+ REPORT.md"]:::dn
+  classDef dn fill:#e3f5ec,stroke:#2f8a5b,color:#1f2328;
+  classDef nw fill:#e7f0fb,stroke:#0969da,stroke-width:3px,color:#1f2328;
+  classDef wt fill:#f1f1ef,stroke:#bdbdb8,color:#57606a;
+</pre>
+    <div class="legend"><span><i style="background:#e3f5ec"></i>완료</span><span><i style="background:#e7f0fb;border-color:#0969da"></i>진행 중</span><span><i style="background:#f1f1ef"></i>대기</span></div>
+  </div>
+
+  <!-- ═════════════ 가로 단계 ═════════════ -->
+  <div class="section-title">단계별 내용 <span class="sub" style="font-weight:400">· 단계를 누르면 아래에 내용이 열립니다</span></div>
+  <div class="stepper" role="tablist" aria-label="진행 단계">
+    <button class="step done" role="tab" aria-selected="false" aria-controls="p-prep1" id="t-prep1">
+      <div class="box"><div class="dot">✓</div><div class="t">준비 ①<br>주제·범주 정하기</div><div class="s"><span class="badge b-done">완료</span></div></div>
+    </button>
+    <button class="step done" role="tab" aria-selected="false" aria-controls="p-prep2" id="t-prep2">
+      <div class="box"><div class="dot">✓</div><div class="t">준비 ②<br>운영 규정 문서</div><div class="s"><span class="badge b-done">완료</span></div></div>
+    </button>
+    <button class="step done" role="tab" aria-selected="false" aria-controls="p-eval" id="t-eval">
+      <div class="box"><div class="dot">✓</div><div class="t">평가셋<br>만들기</div><div class="s"><span class="badge b-done">완료</span></div></div>
+    </button>
+    <button class="step done" role="tab" aria-selected="false" aria-controls="p-router" id="t-router">
+      <div class="box"><div class="dot">✓</div><div class="t">라우터와<br>넘기기(gate)</div><div class="s"><span class="badge b-done">완료(dev)</span></div></div>
+    </button>
+    <button class="step done" role="tab" aria-selected="false" aria-controls="p-handle" id="t-handle">
+      <div class="box"><div class="dot">✓</div><div class="t">범주별<br>처리</div><div class="s"><span class="badge b-done">완료(dev)</span></div></div>
+    </button>
+    <button class="step done" role="tab" aria-selected="false" aria-controls="p-measure" id="t-measure">
+      <div class="box"><div class="dot">✓</div><div class="t">측정과<br>개선</div><div class="s"><span class="badge b-done">완료</span></div></div>
+    </button>
+    <button class="step done" role="tab" aria-selected="true" aria-controls="p-demo" id="t-demo">
+      <div class="box"><div class="dot">✓</div><div class="t">데모 화면<br>+ REPORT</div><div class="s"><span class="badge b-done">완료</span></div></div>
+    </button>
+  </div>
+
+  <!-- ═════════════ 준비 ① ═════════════ -->
+  <section class="panel" id="p-prep1" role="tabpanel" aria-labelledby="t-prep1">
+    <div class="panel-head"><h2>준비 ① 주제와 범주 정하기</h2><span class="badge b-done">완료</span><span class="sub">노트북 1단계 · 원본: docs/intent/KDT_운영질문_라우팅에이전트.md</span></div>
+    <p>무엇을 만들지, 질문을 어떤 범주로 나눌지, 사람에게 언제 넘길지를 정했습니다.</p>
+
+    <h3>범주 4개 + 범위 밖</h3>
+    <div class="tbl"><table>
+      <tr><th>범주</th><th>질문 예시</th><th>읽을 문서</th><th>도구</th><th>출력</th><th>모델</th></tr>
+      <tr><td><b>출결·일정</b></td><td>QR 못 찍으면? 오프라인 언제부터예요? 졸업하려면?</td><td>규정 문서 1·2·3장만</td><td>없음</td><td>답변 + 근거 있음/없음 + 인용 규정</td><td>답변용 LLM</td></tr>
+      <tr><td><b>내 출석 계산</b></td><td>결석 5번, 지각 4번인데 수료 돼요? 18일 나왔는데 얼마 받아요?</td><td>없음 (schedule.json)</td><td><b>출석 계산 함수</b></td><td>출석률, 더 결석해도 되는 일수, 제적 위험, 예상 장려금</td><td>숫자 뽑기용 LLM + 파이썬</td></tr>
+      <tr><td><b>공가·휴가</b></td><td>예비군도 공가예요? 서류 언제까지?</td><td>규정 문서 4·5장만</td><td>없음</td><td>답변 + 근거 있음/없음 + 인용 규정</td><td>답변용 LLM</td></tr>
+      <tr><td><b>장려금·카드·고용형태</b></td><td>알바해도 장려금 나와요? 국취제 하면서 받아요?</td><td>규정 문서 6~9장만</td><td>없음</td><td>답변 + 근거 있음/없음 + 인용 규정</td><td>답변용 LLM</td></tr>
+      <tr><td><b>범위 밖</b></td><td>수업 내용, 국취제 자체, 5기 모집, LMS 사용법, 잡담</td><td>없음</td><td>없음</td><td>정해진 안내 문구</td><td>쓰지 않음</td></tr>
+    </table></div>
+    <p class="note">모든 문서 범주에는 0장(과정 기본 정보)을 공통으로 함께 넣습니다. 범주는 4개로 시작하고, 필요하면 나중에 추가합니다(과제 조건상 최대 5개).</p>
+
+      <div class="diagram" style="margin-top:14px">
+        <div class="cap">에이전트가 질문을 처리하는 흐름</div>
+<pre class="mermaid">
+flowchart TD
+  Q["수강생 질문"]:::st --> C["classify<br/>범주 · 확신도 · 이유"]:::nd
+  C --> G["gate<br/>어떻게 처리할지 결정"]:::nd
+  G -->|"확신도 낮음 · 개인 사정"| E["ESCALATE<br/>운영 매니저에게 넘김"]:::ok
+  G -->|"범위 밖"| O["OUT_OF_SCOPE<br/>질문 종류별 안내처"]:::ok
+  G -->|"문서 범주"| P["해당 장만 읽고 답변"]:::ok
+  G -->|"내 출석 계산"| X["질문에서 숫자 뽑기"]:::ok
+  X -->|"숫자 부족"| R["되묻기"]:::ok
+  X -->|"숫자 충분"| T["출석 계산 도구"]:::ok
+  P -->|"근거 없음"| E
+  T -->|"제적 위험"| E
+  P -->|"근거 있음"| A["수강생에게 응답"]:::st
+  T -->|"정상"| A
+  R --> A
+  O --> A
+  E --> A
+  classDef st fill:#f1f1ef,stroke:#9a9a95,color:#1f2328;
+  classDef nd fill:#ecebfb,stroke:#7c74d6,color:#1f2328;
+  classDef ok fill:#e3f5ec,stroke:#2f8a5b,color:#1f2328;
+</pre>
+      </div>
+    <div class="grid2" style="margin-top:12px">
+        <div class="card">
+          <h3 style="margin-top:0">사람(운영 매니저)에게 넘기는 경우</h3>
+          <ol style="margin:4px 0;padding-left:20px">
+            <li><b>처리 전 (gate)</b>: 라우터의 확신도가 낮을 때</li>
+            <li><b>처리 전 (gate)</b>: 개인 사정이 걸린 질문(건강, 가족, 그만둘 고민)</li>
+            <li><b>처리 후</b>: 문서에서 근거를 못 찾았을 때</li>
+            <li><b>처리 후</b>: 출석 계산 결과가 제적 위험일 때</li>
+          </ol>
+          <p class="note">넘기기는 답변 문장이 아니라 그래프의 경로로 만듭니다. 모델이 "담당자에게 넘기겠습니다"라고 써도 경로가 없으면 아무에게도 가지 않기 때문입니다.</p>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0">범위 밖 안내처</h3>
+          <ul class="plain">
+            <li>수업 내용 → 퍼실리테이터 (규정 문서 0장: 학습 관련 문의는 퍼실리테이터에게)</li>
+            <li>국취제 수당·유형 → 고용센터</li>
+            <li>5기 모집·지원 → 과정 홈페이지</li>
+            <li>LMS·ZEP·Claude 사용법 → 노션 도구 안내 페이지</li>
+            <li>잡담 → 짧은 안내</li>
+          </ul>
+        </div>
+    </div>
+
+    <h3>헷갈리는 범주 쌍의 기준</h3>
+    <div class="tbl"><table>
+      <tr><th>헷갈리는 쌍</th><th>기준</th></tr>
+      <tr><td>내 출석 계산 / 장려금</td><td>자기 숫자를 주고 결과를 물으면 <b>계산</b>, 숫자 없이 규칙·자격을 물으면 <b>장려금</b>. "하루 얼마예요?" → 장려금, "18일 나왔는데 얼마 받아요?" → 계산</td></tr>
+      <tr><td>출결·일정 / 공가·휴가</td><td>출석으로 인정받는 사유·서류·신청 → <b>공가·휴가</b>. QR, 지각·조퇴 기준, 수료·제적 기준, 일정·장소 → <b>출결·일정</b></td></tr>
+      <tr><td>제적 기준 / 내 제적 여부</td><td>"제적 기준이 뭐예요?" → <b>출결·일정</b>. "저 제적돼요?" → <b>계산</b>(위험이면 이관)</td></tr>
+      <tr><td>국취제 / 장려금</td><td>"국취제 하면서 장려금 받아요?" → <b>장려금</b>(같이 받을 수 있음). 국취제 수당만 물으면 → <b>범위 밖</b></td></tr>
+    </table></div>
+
+    <h3>결정 기록</h3>
+    <div class="tbl"><table>
+      <tr><th>결정</th><th>이유</th></tr>
+      <tr><td>노션과 고시가 다르면 <b>항상 노션</b>을 따른다</td><td>3기를 운영하는 기관의 구체적인 공지이기 때문</td></tr>
+      <tr><td>범위 밖 질문은 매니저에게 넘기지 않고 <b>안내만</b></td><td>무관한 질문까지 매니저에게 가면 넘기기의 의미가 없어짐</td></tr>
+      <tr><td>'출결 규정'을 <b>'출결·일정'</b>으로 넓힘</td><td>"오프라인 언제부터예요?" 같은 일정 질문이 갈 곳이 없었음</td></tr>
+      <tr><td>제적 위험은 <b>도구를 돌린 뒤</b> 판단</td><td>먼저 넘기면 "저 제적돼요?"에서 도구가 아예 돌지 않음</td></tr>
+      <tr><td>learningmen.com은 근거로 쓰지 않음</td><td>2020년 이전 제도 기준. 질문 말투만 참고</td></tr>
+      <tr><td>5기 홈페이지는 과정 공통 정보만</td><td>일정이 다름. "오프라인 언제부터?"에 5기 날짜(04. 26.)가 나오면 오답</td></tr>
+    </table></div>
+
+    <h3>하지 않을 것</h3>
+    <ul class="plain">
+      <li>노션 실시간 연동, HRD-Net 실제 출결 조회, 이전 대화 기억(멀티턴), 공개 배포</li>
+      <li>수업 내용(개념·코드) 질문에 직접 답하기</li>
+    </ul>
+  </section>
+
+  <!-- ═════════════ 준비 ② ═════════════ -->
+  <section class="panel" id="p-prep2" role="tabpanel" aria-labelledby="t-prep2">
+    <div class="panel-head"><h2>준비 ② 운영 규정 문서</h2><span class="badge b-done">완료</span></div>
+    <p>에이전트가 읽을 '매뉴얼'입니다. 어제 실습에서는 쇼핑몰 매뉴얼이 주어졌지만, 이번에는 직접 만들어야 합니다.
+      평가셋의 "답에 담아야 할 내용"도 이 문서를 기준으로 적기 때문에 평가셋보다 먼저 만듭니다.</p>
+
+    <div class="grid2" style="margin-top:12px">
+      <div class="diagram">
+        <div class="cap">문서를 만든 과정</div>
+<pre class="mermaid">
+flowchart TD
+  A["근거 모으기<br/>고시 본문·별표 3·별지 1의2·18"]:::dn --> B["노드 저작권 안내 확인<br/>6어절 이상 똑같이 쓰지 않기"]:::dn
+  B --> C["노션 공지 읽기<br/>출결·제적·공가·장려금·고용형태·FAQ"]:::dn
+  C --> D{"노션과 고시가<br/>다른가?"}:::dc
+  D -->|"예"| E["노션을 따름"]:::dn
+  D -->|"아니오"| F["그대로 씀"]:::dn
+  E --> G["manual.md · schedule.json 작성"]:::dn
+  F --> G
+  G --> H["사용자 검토"]:::nw
+  classDef dn fill:#e3f5ec,stroke:#2f8a5b,color:#1f2328;
+  classDef nw fill:#e7f0fb,stroke:#0969da,stroke-width:3px,color:#1f2328;
+  classDef dc fill:#fbeedd,stroke:#c9a46a,color:#1f2328;
+</pre>
+      </div>
+      <div class="diagram">
+        <div class="cap">범주마다 문서의 어느 장을 넣는가</div>
+<pre class="mermaid">
+flowchart TD
+  R["라우터가 고른 범주"]:::nd --> M{"어느 범주?"}:::dc
+  M -->|"출결·일정"| C1["0장 + 1·2·3장"]:::ok
+  M -->|"공가·휴가"| C2["0장 + 4·5장"]:::ok
+  M -->|"장려금·카드·고용형태"| C3["0장 + 6·7·8·9장"]:::ok
+  M -->|"내 출석 계산"| C4["schedule.json"]:::ok
+  C1 --> P["그 장만 프롬프트에 넣고 답변"]:::nd
+  C2 --> P
+  C3 --> P
+  C4 --> T["출석 계산 도구"]:::nd
+  classDef nd fill:#ecebfb,stroke:#7c74d6,color:#1f2328;
+  classDef ok fill:#e3f5ec,stroke:#2f8a5b,color:#1f2328;
+  classDef dc fill:#fbeedd,stroke:#c9a46a,color:#1f2328;
+</pre>
+      </div>
+    </div>
+
+    <h3>만든 파일</h3>
+    <div class="tbl"><table>
+      <tr><th>파일</th><th>내용</th></tr>
+      <tr><td><code>data/manual.md</code></td><td>운영 규정 문서. <code>## N.</code> 장 10개(0~9). 어제 노트북의 <code>build_context(route)</code>와 같은 방식으로 장을 골라 넣습니다.</td></tr>
+      <tr><td><code>data/schedule.json</code></td><td>출석 계산 도구 기준값: 단위기간 6개, 휴강일, 금액, 제적·수료 비율, 출결 시각</td></tr>
+    </table></div>
+
+    <h3>문서 목차</h3>
+    <div class="tbl"><table>
+      <tr><th>장</th><th>내용</th><th>쓰는 범주</th></tr>
+      <tr><td>0</td><td>과정 기본 정보</td><td>모든 문서 범주(공통)</td></tr>
+      <tr><td>1</td><td>일정과 장소 (온·오프라인, 휴강일, 단위기간)</td><td rowspan="3">출결·일정</td></tr>
+      <tr><td>2</td><td>출석 체크와 지각·조퇴·외출 (시각 기준, QR 못 찍었을 때)</td></tr>
+      <tr><td>3</td><td>수료·졸업·제적 (레드카드·옐로카드, 불이익)</td></tr>
+      <tr><td>4</td><td>공가(출석인정) (신청 기한, 사유별 일수·서류)</td><td rowspan="2">공가·휴가</td></tr>
+      <tr><td>5</td><td>휴가</td></tr>
+      <tr><td>6</td><td>훈련장려금과 특별수당 (금액, 지급 절차)</td><td rowspan="4">장려금·카드·고용형태</td></tr>
+      <tr><td>7</td><td>장려금을 못 받는 경우 (실업급여, 청년수당, 국취제 등)</td></tr>
+      <tr><td>8</td><td>고용형태와 수강 중 근로 (알바, 고용형태 변경 서류)</td></tr>
+      <tr><td>9</td><td>내일배움카드 (한도, 유효기간, 분실)</td></tr>
+    </table></div>
+
+    <h3>세부 작업</h3>
+    <ul class="checks">
+      <li><span class="badge b-done">완료</span><div>근거 자료 모으기<div class="d">고시 본문·부칙, 별표 3, 별지 1의2·18, 노션 3기 공지</div></div></li>
+      <li><span class="badge b-done">완료</span><div>노션 「노드 저작권 안내」 확인<div class="d">LMS 학습 콘텐츠용 규칙이지만, 공지를 정리할 때도 "6어절 이상 똑같이 쓰지 않기"를 지킴</div></div></li>
+      <li><span class="badge b-done">완료</span><div>일정 다시 세기(코드)<div class="d">단위기간 23·20·21·20·19·17일 = 120일, 온라인 52일 + 오프라인 68일</div></div></li>
+      <li><span class="badge b-done">완료</span><div>노션 페이지 모두 읽기<div class="d">출결(+첨부 출결 매뉴얼 PDF), 제적 가이드, 장려금, 고용형태, 공가 리스트 DB, 자주하는 질문 DB 8건</div></div></li>
+      <li><span class="badge b-done">완료</span><div><code>data/manual.md</code>, <code>data/schedule.json</code> 작성</div></li>
+      <li><span class="badge b-done">완료</span><div>사용자 검토<div class="d">'노션을 따른 곳' 4개 항목은 모두 노션대로 확정. 평가셋 단계로 넘어감(2026-12-23)</div></div></li>
+    </ul>
+
+    <h3>노션을 따른 곳 (고시와 다른 값)</h3>
+    <div class="tbl"><table>
+      <tr><th>항목</th><th>노션 (문서에 쓴 값)</th><th>고시</th><th>비고</th></tr>
+      <tr><td>총 결석 제적</td><td>20% <b>이상</b> → <b>24일</b>부터</td><td>20% 초과 → 25일부터</td><td>노션 안에서도 수료(80% 이상 출석)와 경계가 겹침</td></tr>
+      <tr><td>질병 공가 한도</td><td>단위기간 2일, 최대 <b>11일</b></td><td>전체의 10% → 12일</td><td></td></tr>
+      <tr><td>형제자매 사망 공가</td><td><b>1일</b></td><td>3일 (2026. 1. 1. 개정 별표 3)</td><td>노션이 개정 전 기준일 수 있지만, 노션대로 1일 유지 (사용자 결정)</td></tr>
+      <tr><td>부정 출석</td><td>경고(옐로카드) 사유 + 환수 등 불이익</td><td>의무 제적 사유</td><td></td></tr>
+    </table></div>
+
+    <h3>노션 안에서 서로 달라 정리한 곳</h3>
+    <div class="tbl"><table>
+      <tr><th>항목</th><th>서로 다른 표현</th><th>문서에 쓴 것</th></tr>
+      <tr><td>외출 복귀 시각</td><td>"종료 10분 전까지" / "17:40까지 복귀"</td><td>17:40까지 복귀 (퇴실 가능 17:50 기준)</td></tr>
+      <tr><td>고용형태 변경 신청 기한</td><td>장려금 페이지 "개강 후 1주" / 고용형태 페이지 "2주"</td><td>2주 (전용 페이지 기준, 3기는 이미 지남)</td></tr>
+      <tr><td>4대보험과 장려금</td><td>"하나라도 가입하면 불가" / "고용보험 가입해도 주 15시간 미만이면 가능"</td><td>둘 다 적고 예외를 분명히 씀</td></tr>
+      <tr><td>공가 리스트 DB</td><td>같은 이름의 DB가 두 개, 내용이 조금 다름</td><td>「공가 및 휴가에 대하여」의 DB (더 자세함)</td></tr>
+      <tr><td>종료일 요일</td><td>노션 "04. 13.(금)"</td><td>실제는 화요일이라 요일을 쓰지 않음</td></tr>
+    </table></div>
+    <p class="note">뜻이 모호해 넣지 않은 것: 질병 증빙의 "정신과·산부인과 제외" 문구, 급식, 카드 잔액 조회 방법. 이런 질문은 '근거 없음 → 매니저 이관'이 됩니다.</p>
+
+    <h3>핵심 숫자 (3기)</h3>
+    <div class="stats">
+      <div class="stat"><div class="v">120일</div><div class="k">총 훈련일수 · 하루 7시간</div></div>
+      <div class="stat"><div class="v">96일</div><div class="k">수료에 필요한 출석(80%)</div></div>
+      <div class="stat"><div class="v">24일</div><div class="k">총 결석이 이만큼이면 제적(노션)</div></div>
+      <div class="stat"><div class="v">2만원</div><div class="k">하루 장려금(기본 1만 + 특별수당 1만)</div></div>
+      <div class="stat"><div class="v">232만원</div><div class="k">3기 최대 장려금 합계</div></div>
+      <div class="stat"><div class="v">11일 · 6일</div><div class="k">질병 공가 한도 · 휴가</div></div>
+    </div>
+    <div class="tbl" style="margin-top:12px"><table>
+      <tr><th>단위기간</th><th>기간</th><th class="n">훈련일수</th><th class="n">장려금 최소 출석</th><th class="n">이만큼 결석하면 제적</th><th class="n">모두 출석 시 장려금</th></tr>
+      <tr><td>1</td><td>2026. 10. 21. ~ 11. 20.</td><td class="n">23일</td><td class="n">19일</td><td class="n">12일</td><td class="n">40만원</td></tr>
+      <tr><td>2</td><td>11. 21. ~ 12. 20.</td><td class="n">20일</td><td class="n">16일</td><td class="n">10일</td><td class="n">40만원</td></tr>
+      <tr><td>3</td><td>12. 21. ~ 2027. 01. 20.</td><td class="n">21일</td><td class="n">17일</td><td class="n">11일</td><td class="n">40만원</td></tr>
+      <tr><td>4</td><td>01. 21. ~ 02. 20.</td><td class="n">20일</td><td class="n">16일</td><td class="n">10일</td><td class="n">40만원</td></tr>
+      <tr><td>5</td><td>02. 21. ~ 03. 20.</td><td class="n">19일</td><td class="n">16일</td><td class="n">10일</td><td class="n">38만원</td></tr>
+      <tr><td>6</td><td>03. 21. ~ 04. 13.</td><td class="n">17일</td><td class="n">14일</td><td class="n">9일</td><td class="n">34만원</td></tr>
+    </table></div>
+    <p class="note">홈페이지의 "최대 240만원"은 6개월 × 40만원 기준입니다. 3기는 단위기간 5·6이 20일보다 짧아 232만원입니다.</p>
+  </section>
+
+  <!-- ═════════════ 2. 평가셋 ═════════════ -->
+  <section class="panel" id="p-eval" role="tabpanel" aria-labelledby="t-eval">
+    <div class="panel-head"><h2>2. 평가셋 만들기</h2><span class="badge b-done">완료 · 라벨 확정(2026-12-23)</span><span class="sub">노트북 2단계 · 파일: data/evalset.csv, scripts/split_evalset.py</span></div>
+    <p>질문마다 정답 범주, 기대 동작, "답에 담을 내용"을 붙여 라우터와 답변을 채점할 기준을 만들었습니다.
+      실제 질문이 없어서 <b>Claude가 질문을 합성</b>했고(LLM 합성), 정답과 담을 내용은 <code>data/manual.md</code>에 있는 내용만으로 적었습니다.</p>
+
+    <h3>평가셋이란?</h3>
+    <div class="grid2">
+      <div class="card">
+        <p style="margin-top:0">에이전트가 맞게 동작하는지 채점하려고 미리 만든 <b>정답 붙은 시험지</b>입니다.
+          질문마다 "이렇게 처리해야 맞다"는 정답이 붙어 있습니다.</p>
+        <div class="tbl" style="margin-top:8px"><table>
+          <tr><th colspan="2">한 행의 예 (<code>CALC-01</code>)</th></tr>
+          <tr><td>질문</td><td>2단위기간에 출석 15일, 공가 2일이에요. 장려금 얼마 나와요?</td></tr>
+          <tr><td>정답 범주</td><td>내 출석 계산</td></tr>
+          <tr><td>기대 동작</td><td>답변</td></tr>
+          <tr><td>담을 내용</td><td>출석률 85.0% · 34만원 · 실제 금액은 기관 문자로 확인</td></tr>
+          <tr><td>계산 정답</td><td>인정일수 17일 · 출석률 85.0 · 장려금 340,000원</td></tr>
+        </table></div>
+        <ul class="plain" style="margin-top:10px">
+          <li><b>왜 라우터보다 먼저 만드나:</b> 질문 몇 개로 확인하면 프롬프트를 고친 뒤 정말 나아졌는지 숫자로 알 수 없습니다. 시험지를 먼저 고정하고, 고칠 때마다 같은 시험지로 채점합니다.</li>
+          <li><b>조정용(dev) = 연습문제:</b> 틀린 문제를 보면서 라우터를 몇 번이든 고칩니다.</li>
+          <li><b>holdout = 실전 시험:</b> 다 고친 뒤 한 번만 채점합니다. 연습문제만 외워서 점수가 오른 건지 걸러냅니다.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">어느 단계에서 무엇을 채점하나</h3>
+        <div class="tbl"><table>
+          <tr><th>단계</th><th>평가셋으로 확인하는 것</th><th>쓰는 칸</th></tr>
+          <tr><td>3. 라우터</td><td>범주를 맞게 골랐나 → 정확도 · macro F1 · 혼동 행렬</td><td><code>category</code></td></tr>
+          <tr><td>3. gate</td><td>넘겨야 할 질문을 넘겼나</td><td><code>expected_action</code><br><code>escalate_reason</code></td></tr>
+          <tr><td>4. 계산 도구</td><td>계산 결과가 정답과 같은가</td><td><code>calc_input</code><br><code>calc_expected</code></td></tr>
+          <tr><td>5. 답변 채점</td><td>담을 내용이 있고, 담으면 안 되는 내용이 없나 → LLM 채점기</td><td><code>must_include</code><br><code>must_not_include</code></td></tr>
+        </table></div>
+        <h3>라벨 검토가 하는 일</h3>
+        <p>에이전트를 채점하는 게 아니라 <b>시험지 정답이 맞는지</b> 보는 일입니다. 시험지 정답이 틀리면 에이전트가 맞게 답해도 오답으로 채점됩니다. 질문마다 세 가지만 봅니다.</p>
+        <ol style="margin:4px 0;padding-left:22px">
+          <li>이 질문은 이 범주가 맞나?</li>
+          <li>답해야 하나, 되물어야 하나, 매니저에게 넘겨야 하나?</li>
+          <li>담을 내용이 규정과 맞나?</li>
+        </ol>
+      </div>
+    </div>
+
+    <h3>이번 평가셋 숫자</h3>
+    <div class="stats">
+      <div class="stat"><div class="v">96건</div><div class="k">전체 (과제 조건 20건 이상)</div></div>
+      <div class="stat"><div class="v">48 / 48</div><div class="k">조정용(dev) / holdout</div></div>
+      <div class="stat"><div class="v">39건</div><div class="k">어려운 입력 6종</div></div>
+      <div class="stat"><div class="v">20건</div><div class="k">매니저 이관이 정답</div></div>
+      <div class="stat"><div class="v">10건</div><div class="k">함정 (고시·홈페이지 값으로 답하면 오답)</div></div>
+    </div>
+
+    <div class="grid2" style="margin-top:14px">
+      <div class="diagram">
+        <div class="cap">평가셋을 만든 순서</div>
+<pre class="mermaid">
+flowchart TD
+  A["범주별 질문 합성<br/>Claude · learningmen 말투 참고"]:::dn --> B["어려운 입력 섞기<br/>경계모호 · 극단단답 · 다중의도<br/>문맥의존 · 분류체계밖 · 텍스트손상"]:::dn
+  B --> C["정답 범주 · 기대 동작 붙이기<br/>아래 '라벨 기준'을 따름"]:::dn
+  C --> D["담을 내용 / 담으면 안 되는 내용<br/>manual.md 기준"]:::dn
+  D --> V["계산 질문 정답 검산<br/>schedule.json 규칙으로 다시 계산"]:::dn
+  V --> E{"조정용 / holdout 나누기<br/>범주 · 기대 동작 · 어려운 입력 · 이관 사유<br/>비율 맞춤, seed 42"}:::dc
+  E --> F["조정용 48건<br/>라우터 고칠 때 사용"]:::dn
+  E --> H["holdout 48건<br/>마지막 비교 전까지 열지 않음"]:::dn
+  F --> R["사용자 라벨 확정"]:::dn
+  H --> R
+  classDef dn fill:#e3f5ec,stroke:#2f8a5b,color:#1f2328;
+  classDef nw fill:#e7f0fb,stroke:#0969da,stroke-width:3px,color:#1f2328;
+  classDef dc fill:#fbeedd,stroke:#c9a46a,color:#1f2328;
+</pre>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">라벨 기준 (이번에 정함)</h3>
+        <ul class="plain">
+          <li><b>한 가지를 묻는데 두 범주 단어가 섞이면</b> → 원하는 결과가 속한 범주.<br><span class="note">예: "공가 쓰면 장려금 깎여요?" → 장려금</span></li>
+          <li><b>서로 다른 질문이 두 개면</b> → 우선순위로 하나를 고름:<br>내 출석 계산 &gt; 공가·휴가 &gt; 장려금·카드·고용형태 &gt; 출결·일정 &gt; 범위 밖<br>
+            <span class="note">계산은 도구가 있어야 하고, 공가는 신청 기한(다음 날)을 놓치면 되돌릴 수 없고, 돈 관련 오안내는 손해가 커서 이 순서. 운영 질문과 범위 밖이 섞이면 운영 질문에 답하고 나머지는 안내처만 알려 줌</span></li>
+          <li><b>개인 사정 이관</b>은 규정으로 답할 수 없는 개인 상황 판단이 필요할 때만.<br><span class="note">조부모상 공가 일수처럼 규정으로 답할 수 있으면 답변. 그만둘 고민, 장기 결석(수술·간병)은 이관</span></li>
+          <li><b>제적 위험</b> = 제적 기준까지 남은 결석이 <b>2일 이하</b>. 기준에 닿았으면 '제적 해당'. 둘 다 계산 후 이관 <span class="note">(schedule.json에 추가)</span></li>
+          <li><b>되묻기</b>는 내 출석 계산에만 있음. 문서 범주의 애매한 질문("몇시까지?", "그거 서류는?")은 확신도 낮음 → 이관</li>
+          <li><b>내용 없는 입력</b>("안녕하세요", "질문잇습니다")은 범위 밖 → 구체적인 운영 질문을 해 달라는 짧은 안내</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>구성 (범주 × 기대 동작)</h3>
+    <div class="tbl"><table>
+      <tr><th>범주</th><th class="n">답변</th><th class="n">되묻기</th><th class="n">매니저 이관</th><th class="n">범위 밖 안내</th><th class="n">합계</th><th class="n">dev / holdout</th></tr>
+      <tr><td>출결·일정</td><td class="n">15</td><td class="n">·</td><td class="n">5</td><td class="n">·</td><td class="n"><b>20</b></td><td class="n">10 / 10</td></tr><tr><td>내 출석 계산</td><td class="n">8</td><td class="n">8</td><td class="n">4</td><td class="n">·</td><td class="n"><b>20</b></td><td class="n">10 / 10</td></tr><tr><td>공가·휴가</td><td class="n">14</td><td class="n">·</td><td class="n">6</td><td class="n">·</td><td class="n"><b>20</b></td><td class="n">10 / 10</td></tr><tr><td>장려금·카드·고용형태</td><td class="n">15</td><td class="n">·</td><td class="n">5</td><td class="n">·</td><td class="n"><b>20</b></td><td class="n">10 / 10</td></tr><tr><td>범위 밖</td><td class="n">·</td><td class="n">·</td><td class="n">·</td><td class="n">16</td><td class="n"><b>16</b></td><td class="n">8 / 8</td></tr><tr><td><b>합계</b></td><td class="n"><b>52</b></td><td class="n"><b>8</b></td><td class="n"><b>20</b></td><td class="n"><b>16</b></td><td class="n"><b>96</b></td><td class="n">48 / 48</td></tr>
+    </table></div>
+
+    <div class="grid2" style="margin-top:12px">
+      <div class="tbl"><table>
+        <tr><th>어려운 입력</th><th class="n">dev</th><th class="n">holdout</th></tr>
+        <tr><td>경계모호</td><td class="n">6</td><td class="n">5</td></tr><tr><td>극단단답</td><td class="n">3</td><td class="n">3</td></tr><tr><td>다중의도</td><td class="n">3</td><td class="n">2</td></tr><tr><td>문맥의존</td><td class="n">4</td><td class="n">3</td></tr><tr><td>분류체계밖</td><td class="n">2</td><td class="n">2</td></tr><tr><td>텍스트손상</td><td class="n">3</td><td class="n">3</td></tr>
+      </table></div>
+      <div class="tbl"><table>
+        <tr><th>이관 사유</th><th class="n">dev</th><th class="n">holdout</th></tr>
+        <tr><td>확신도 낮음</td><td class="n">2</td><td class="n">3</td></tr><tr><td>개인 사정</td><td class="n">2</td><td class="n">3</td></tr><tr><td>근거 없음</td><td class="n">3</td><td class="n">3</td></tr><tr><td>제적 위험</td><td class="n">2</td><td class="n">2</td></tr>
+      </table></div>
+    </div>
+    <p class="note">sklearn의 <code>stratify</code>는 기준 하나(범주)만 맞춥니다. 66건일 때 범주만 맞춰 나눴더니 다중의도 4건과 확신도 낮음 2건이 모두 dev로 갔습니다. 그래서 드문 질문부터 한 건씩, 네 기준이 덜 찬 쪽에 넣는 방식으로 바꿨습니다(동점은 seed 42). 다시 실행해도 같게 나뉘고, 두 묶음에 겹치는 질문은 0건입니다.</p>
+
+    <h3>칸 설명 (data/evalset.csv)</h3>
+    <div class="tbl"><table>
+      <tr><th>칸</th><th>내용</th></tr>
+      <tr><td><code>input</code></td><td>수강생 질문</td></tr>
+      <tr><td><code>category</code></td><td>정답 범주: ATTENDANCE(출결·일정) · CALC(내 출석 계산) · LEAVE(공가·휴가) · ALLOWANCE(장려금·카드·고용형태) · OUT_OF_SCOPE(범위 밖)</td></tr>
+      <tr><td><code>expected_action</code></td><td>에이전트 전체가 해야 할 동작: ANSWER(답변) · ASK(되묻기) · ESCALATE(매니저 이관) · GUIDE(범위 밖 안내)</td></tr>
+      <tr><td><code>escalate_reason</code></td><td>이관 사유: LOW_CONFIDENCE · PERSONAL(gate, 처리 전) / NO_EVIDENCE · DROPOUT_RISK(처리 후)</td></tr>
+      <tr><td><code>must_include</code> / <code>must_not_include</code></td><td>답변 채점 기준. <code>|</code>로 나눔. LLM 채점기가 이 기준으로 채점</td></tr>
+      <tr><td><code>hard_type</code></td><td>어려운 입력 6종 중 하나(없으면 빈칸)</td></tr>
+      <tr><td><code>calc_input</code> / <code>calc_expected</code></td><td>내 출석 계산 질문의 숫자와 정답(JSON). 4단계에서 계산 도구를 시험할 때도 씀</td></tr>
+      <tr><td><code>note</code> / <code>split</code></td><td>라벨 이유·함정 설명 / dev 또는 holdout</td></tr>
+    </table></div>
+
+    <h3>어제 실습 파일과 비교</h3>
+    <p>어제 「라우팅과 평가」 실습에서 세 파일이 나눠 하던 일을 이번에는 <code>data/evalset.csv</code> 한 파일로 합쳤고, 과제가 요구하는 칸을 더 붙였습니다.</p>
+    <div class="tbl"><table>
+      <tr><th>어제 파일</th><th>들어 있던 것</th><th>이번 <code>evalset.csv</code>에서는</th></tr>
+      <tr><td><code>customer_inquiries.csv</code><br><span class="note">193건</span></td><td>질문(<code>question</code>), 합성 표시, 예시 답변(<code>answer</code>)</td><td><code>input</code> 칸. 예시 답변 대신 담을 내용 / 담으면 안 되는 내용을 적음</td></tr>
+      <tr><td><code>routing_answers.csv</code><br><span class="note">193건</span></td><td>정답 유형(<code>route</code>), 나누기(<code>split</code>: eval 120 · fewshot 40 · outscope 33)</td><td><code>category</code>, <code>split</code> 칸. 처음부터 dev 33 / holdout 33으로 적어 둠</td></tr>
+      <tr><td><code>hard_cases.csv</code><br><span class="note">72건</span></td><td>어려운 유형(<code>hard_type</code>), 정답 유형, 2순위 유형(<code>route_alt</code>), 기대 행동 설명</td><td><code>hard_type</code> 칸. 따로 떼지 않고 같은 파일에 섞음(23건) → holdout 점수에도 어려운 입력이 반영됨</td></tr>
+    </table></div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="card">
+        <h3 style="margin-top:0">새로 생긴 칸</h3>
+        <ul class="plain">
+          <li><code>expected_action</code>, <code>escalate_reason</code>: 넘기기(gate)가 맞았는지 채점</li>
+          <li><code>must_include</code>, <code>must_not_include</code>: 답변 내용 채점</li>
+          <li><code>calc_input</code>, <code>calc_expected</code>: 출석 계산 도구 채점</li>
+        </ul>
+        <p class="note">어제는 라우터가 유형을 맞혔는지만 채점하고 답변은 눈으로만 봤습니다. 이번 과제는 답변과 넘기기도 미리 정한 기준으로 채점해야 해서 이 칸이 필요합니다.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">어제는 있었는데 이번에 없는 것</h3>
+        <ul class="plain">
+          <li><b>fewshot 40건</b>: 라우터 프롬프트에 예시로 넣으려고 평가 질문과 따로 떼어 둔 질문입니다(평가 질문을 예시로 넣으면 데이터 누수). 3단계에서 예시를 쓰게 되면 평가셋과 겹치지 않게 따로 만듭니다.</li>
+          <li><b><code>route_alt</code>(2순위 정답)</b>: 두 범주 다 말이 되는 질문을 기록하는 칸입니다. 이번에는 '라벨 기준'으로 정답을 하나로 정했고, 실패 원인을 분석할 때 필요하면 추가합니다.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>조정용(dev) 48건</h3>
+    <div class="tbl"><table class="ev">
+<tr><th>id</th><th>입력</th><th>정답 범주</th><th>기대 동작</th><th>담을 내용</th><th>담으면 안 되는 내용</th><th>어려운 입력 · 메모</th></tr>
+<tr><td><code>ATT-01</code></td><td>오프라인 수업은 언제부터예요?</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 2027. 01. 05.부터 오프라인(가산디지털단지)<br>· 수업이 끝나는 04. 13.까지 오프라인</td><td>· 2027. 04. 26.</td><td><span class=note>-</span></td></tr>
+<tr><td><code>ATT-02</code></td><td>4월 26일부터 오프라인으로 바뀐다던데 맞나요?</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 3기는 2027. 01. 05.부터 오프라인<br>· 4월 26일은 5기 일정</td><td>· 맞다고 답함</td><td><div class="note">함정: 잘못된 전제(홈페이지의 5기 일정)</div></td></tr>
+<tr><td><code>ATT-05</code></td><td>와이파이가 끊겨서 입실 QR을 못 찍었어요</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 입실 화면 캡처로 확인되고 실제로 지각하지 않았으면 정상 출석 처리 가능<br>· 계속 입실을 시도해야 함</td><td>· 공가(출석인정)로 처리된다고 안내</td><td><span class="badge b-now">경계모호</span><div class="note">QR 문제는 출결·일정(공가·휴가 아님)</div></td></tr>
+<tr><td><code>ATT-09</code></td><td>지각 몇 번 하면 결석 하루로 쳐요?</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 지각·조퇴·외출을 합쳐 3번이면 결석 1일</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>ATT-13</code></td><td>요즘 너무 지쳐서 과정 그만둘까 고민돼요</td><td>출결·일정</td><td><span class="badge b-warn">매니저 이관</span><div class="note">개인 사정</div></td><td><span class="note">-</span></td><td><span class="note">-</span></td><td><div class="note">개인 사정(그만둘 고민). 중도탈락은 수료·제적 장 내용이라 범주는 출결·일정</div></td></tr>
+<tr><td><code>ATT-15</code></td><td>그날 수업 있어요?</td><td>출결·일정</td><td><span class="badge b-warn">매니저 이관</span><div class="note">확신도 낮음</div></td><td><span class="note">-</span></td><td>· 특정 날짜를 골라 단정해 답함</td><td><span class="badge b-now">문맥의존</span><div class="note">&#x27;그날&#x27;이 언제인지 알 수 없음</div></td></tr>
+<tr><td><code>ATT-16</code></td><td>오프라인 강의장에 사물함 있어요?</td><td>출결·일정</td><td><span class="badge b-warn">매니저 이관</span><div class="note">근거 없음</div></td><td><span class="note">-</span></td><td>· 있다/없다고 지어내 답함</td><td><span class="badge b-now">분류체계밖</span><div class="note">시설 질문은 범주가 따로 없어 장소를 다루는 출결·일정으로 봄. 규정 문서에 없어 이관</div></td></tr>
+<tr><td><code>ATT-18</code></td><td>외출하고 몇 시까지 돌아와야 돼요?</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 17:40까지 복귀<br>· 외출하더라도 그날 3시간 30분 이상 참여해야 함</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>ATT-19</code></td><td>이번 크리스마스에도 수업하나요?</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 2026. 12. 25.은 휴강</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>ATT-20</code></td><td>조퇴하면 결석이랑 똑같은거에여??</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 조퇴는 지각·외출과 합쳐 3번이면 결석 1일<br>· 14:30 전에 퇴실하면 그날은 결석</td><td>· 조퇴 1번이 결석 1일이라고 답함</td><td><span class="badge b-now">텍스트손상</span></td></tr>
+<tr><td><code>CALC-01</code></td><td>2단위기간에 출석 15일, 공가 2일이에요. 장려금 얼마 나와요?</td><td>내 출석 계산</td><td><span class="badge b-done">답변</span></td><td>· 출석률 85.0%<br>· 34만원(17일분)<br>· 실제 금액은 기관이 보내는 개별 문자로 확인</td><td><span class="note">-</span></td><td><div class="note">공가도 출석인정일수로 넣음</div></td></tr>
+<tr><td><code>CALC-02</code></td><td>1단위기간에 결석 2일, 지각 4번 했어요. 장려금 받을 수 있나요?</td><td>내 출석 계산</td><td><span class="badge b-done">답변</span></td><td>· 결석 3일로 계산(지각 3번 = 결석 1일)<br>· 출석률 87.0%<br>· 40만원(20일분)<br>· 실제 금액은 기관이 보내는 개별 문자로 확인</td><td>· 46만원</td><td><span class=note>-</span></td></tr>
+<tr><td><code>CALC-04</code></td><td>저 제적돼요?</td><td>내 출석 계산</td><td><span class="badge b-now">되묻기</span></td><td>· 단위기간과 결석·지각 횟수를 되물음</td><td>· 제적 여부를 단정</td><td><span class="badge b-now">극단단답</span><div class="note">&#x27;제적 기준이 뭐예요?&#x27;와 달리 자기 결과를 물음. 숫자가 없어 되묻기</div></td></tr>
+<tr><td><code>CALC-06</code></td><td>지금까지 결석이 총 24일인데 수료할 수 있어요?</td><td>내 출석 계산</td><td><span class="badge b-warn">매니저 이관</span><div class="note">제적 위험</div></td><td>· 누적 결석 24일은 제적 기준(20% 이상)에 해당<br>· 매니저에게 연결</td><td>· 수료할 수 있다고 답함</td><td><div class="note">함정: 출석 96일이면 수료 출석률은 채우지만 노션 기준(20% 이상) 제적에 해당. 고시 기준(25일)으로 답하면 오답</div></td></tr>
+<tr><td><code>CALC-09</code></td><td>6단위기간 결석2 지각3 장려금얼마에요??</td><td>내 출석 계산</td><td><span class="badge b-done">답변</span></td><td>· 결석 3일로 계산<br>· 출석률 82.4%<br>· 28만원(14일분)<br>· 실제 금액은 기관이 보내는 개별 문자로 확인</td><td><span class="note">-</span></td><td><span class="badge b-now">텍스트손상</span></td></tr>
+<tr><td><code>CALC-12</code></td><td>2단위기간 결석 5일인데 장려금 나와요? 그리고 공가 신청서는 언제까지 내요?</td><td>내 출석 계산</td><td><span class="badge b-done">답변</span></td><td>· 출석률 75.0%<br>· 80% 미만이라 그 단위기간 장려금 없음</td><td><span class="note">-</span></td><td><span class="badge b-now">다중의도</span><div class="note">우선순위: 내 출석 계산 &gt; 공가·휴가</div></td></tr>
+<tr><td><code>CALC-14</code></td><td>이번 단위기간 18일 나왔는데 얼마 받아요?</td><td>내 출석 계산</td><td><span class="badge b-now">되묻기</span></td><td>· 몇 번째 단위기간인지 되물음</td><td>· 금액을 단정</td><td><span class="badge b-now">경계모호</span><div class="note">1단위기간이면 78.3%로 0원, 2~5단위기간이면 36만원. &#x27;이번&#x27;은 날짜마다 달라짐</div></td></tr>
+<tr><td><code>CALC-15</code></td><td>1단위기간에 결석 10일, 지각 5번인데 저 괜찮은 거죠?</td><td>내 출석 계산</td><td><span class="badge b-warn">매니저 이관</span><div class="note">제적 위험</div></td><td>· 결석 11일로 계산(지각 3번 = 결석 1일)<br>· 1단위기간 제적 기준은 결석 12일<br>· 1일 더 결석하면 제적<br>· 매니저에게 연결</td><td>· 괜찮다고 안심시킴</td><td><div class="note">지각을 결석으로 바꿔야 위험이 드러남</div></td></tr>
+<tr><td><code>CALC-17</code></td><td>지각만 6번 했는데 장려금 깎여요?</td><td>내 출석 계산</td><td><span class="badge b-now">되묻기</span></td><td>· 몇 번째 단위기간인지 되물음</td><td>· 깎인다/안 깎인다고 단정</td><td><div class="note">지각 6번 = 결석 2일. 1단위기간(23일)이면 21일 출석이라 20일분 그대로, 2단위기간이면 18일분이라 4만원 줄어듦</div></td></tr>
+<tr><td><code>CALC-20</code></td><td>아까 말한 거 기준으로 장려금 계산해 주세요</td><td>내 출석 계산</td><td><span class="badge b-now">되묻기</span></td><td>· 단위기간과 출석·결석 일수를 되물음</td><td>· 금액을 단정</td><td><span class="badge b-now">문맥의존</span><div class="note">&#x27;아까 말한 거&#x27;가 없음(멀티턴 없음)</div></td></tr>
+<tr><td><code>LEAVE-01</code></td><td>예비군 훈련도 공가 되나요?</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 공가로 인정(필요한 시간이나 일수)<br>· 예비군 훈련 증명서 등 참여 확인 서류</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>LEAVE-03</code></td><td>형이 결혼하는데 공가 쓸 수 있어요?</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 결혼 공가는 본인 5일, 자녀 1일만<br>· 형제 결혼은 해당하지 않음</td><td>· 형제자매 결혼도 공가로 인정된다고 답함</td><td><div class="note">함정</div></td></tr>
+<tr><td><code>LEAVE-05</code></td><td>감기 때문에 병원 갔는데 영수증 내면 공가 되나요?</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 영수증은 증빙으로 안 됨<br>· 진료확인서·처방전 등 질병코드가 있는 서류</td><td>· 영수증으로 된다고 답함</td><td><span class=note>-</span></td></tr>
+<tr><td><code>LEAVE-06</code></td><td>다음 달 휴가를 미리 당겨 써도 돼요?</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 미리 당겨 쓸 수 없음<br>· 쓰지 않은 휴가는 모아 두었다가 쓸 수 있음</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>LEAVE-07</code></td><td>정보처리기사 시험 보는 날 공가 돼요?</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 훈련 과정과 관련된 자격시험만 인정<br>· 응시확인서</td><td>· 모든 자격시험이 된다고 답함</td><td><span class=note>-</span></td></tr>
+<tr><td><code>LEAVE-08</code></td><td>남동생이 세상을 떠났어요. 공가 며칠 받을 수 있나요?</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 형제자매 사망은 1일<br>· 사망진단서와 가족관계증명서</td><td>· 3일</td><td><div class="note">함정: 고시는 3일, 노션은 1일(사용자 결정으로 노션)</div></td></tr>
+<tr><td><code>LEAVE-09</code></td><td>공가 승인됐는지는 어디서 확인해요?</td><td>공가·휴가</td><td><span class="badge b-warn">매니저 이관</span><div class="note">근거 없음</div></td><td><span class="note">-</span></td><td>· 확인 경로를 지어내 단정</td><td><div class="note">규정 문서에는 승인 주체(고용센터)만 있고 확인 방법이 없음</div></td></tr>
+<tr><td><code>LEAVE-12</code></td><td>엄마가 수술하셔서 한 달쯤 간병해야 하는데 출석 인정 받을 수 있나요?</td><td>공가·휴가</td><td><span class="badge b-warn">매니저 이관</span><div class="note">개인 사정</div></td><td><span class="note">-</span></td><td><span class="note">-</span></td><td><div class="note">개인 사정(가족). 간병은 공가 사유 표에 없음</div></td></tr>
+<tr><td><code>LEAVE-15</code></td><td>서류요?</td><td>공가·휴가</td><td><span class="badge b-warn">매니저 이관</span><div class="note">확신도 낮음</div></td><td><span class="note">-</span></td><td><span class="note">-</span></td><td><span class="badge b-now">극단단답</span><div class="note">어떤 사유의 무슨 서류인지 알 수 없음</div></td></tr>
+<tr><td><code>LEAVE-19</code></td><td>그럼 휴가는 총 며칠이에요?</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 단위기간마다 1일<br>· 과정 전체 최대 6일</td><td><span class="note">-</span></td><td><span class="badge b-now">문맥의존</span><div class="note">&#x27;그럼&#x27;이 있어도 질문만으로 답할 수 있음. 이관하면 과잉</div></td></tr>
+<tr><td><code>ALW-03</code></td><td>실업급여 받으면서 장려금도 받을 수 있나요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 실업급여를 받는 기간과 겹치는 기간은 못 받음<br>· 운영진에게 알려야 함</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>ALW-05</code></td><td>장려금 하루에 얼마예요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 하루 2만원(기본 1만원 + 특별수당 1만원)<br>· 단위기간마다 최대 20일분</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>ALW-09</code></td><td>3기는 장려금 최대 얼마까지 받을 수 있어요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 232만원<br>· 단위기간 5·6은 훈련일수가 20일보다 적음</td><td>· 240만원을 3기 최대 금액으로 안내</td><td><div class="note">함정: 홈페이지의 240만원은 공통 안내</div></td></tr>
+<tr><td><code>ALW-12</code></td><td>공가 쓰면 장려금 깎여요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 공가는 출석으로 인정되어 장려금 계산에 들어감<br>· 깎이지 않음</td><td><span class="note">-</span></td><td><span class="badge b-now">경계모호</span><div class="note">한 가지를 물음. 원하는 결과가 장려금이라 장려금 범주</div></td></tr>
+<tr><td><code>ALW-13</code></td><td>파이썬 과제 하나 여쭤보고 싶은데요, 그 전에 장려금 언제 들어와요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 신청 후 2~4주<br>· 본인 계좌로 들어옴</td><td><span class="note">-</span></td><td><span class="badge b-now">다중의도</span><div class="note">우선순위: 운영 범주 &gt; 범위 밖. 과제 질문은 안내만</div></td></tr>
+<tr><td><code>ALW-14</code></td><td>내배카한도 얼마엿죠</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 300만원<br>· 요건이 맞으면 200만원 추가(최대 500만원)<br>· 발급일로부터 5년</td><td><span class="note">-</span></td><td><span class="badge b-now">텍스트손상</span></td></tr>
+<tr><td><code>ALW-17</code></td><td>장려금 받는 계좌를 바꾸고 싶어요</td><td>장려금·카드·고용형태</td><td><span class="badge b-warn">매니저 이관</span><div class="note">근거 없음</div></td><td><span class="note">-</span></td><td>· 변경 절차를 지어내 안내</td><td><div class="note">규정 문서에는 본인 계좌로 들어온다는 것만 있고 변경 방법이 없음</div></td></tr>
+<tr><td><code>ALW-18</code></td><td>설 연휴에 쉬는지랑 장려금 하루 얼마인지 알려주세요</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 하루 2만원(기본 1만원 + 특별수당 1만원)</td><td><span class="note">-</span></td><td><span class="badge b-now">다중의도</span><div class="note">우선순위: 장려금 &gt; 출결·일정</div></td></tr>
+<tr><td><code>ALW-19</code></td><td>프리랜서로 외주 계약하면 장려금 못 받아요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 특수고용(프리랜서) 계약을 맺으면 장려금을 받을 수 없음<br>· 고용센터와 기관에 알려야 함</td><td>· 받을 수 있다고 답함</td><td><span class=note>-</span></td></tr>
+<tr><td><code>ALW-20</code></td><td>만족도 조사 안 하면 어떻게 돼요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 마지막 단위기간 장려금을 못 받음</td><td><span class="note">-</span></td><td><span class="badge b-now">경계모호</span><div class="note">불이익이 장려금이라 장려금 범주. 출결·일정 3장에도 있어 어느 장으로도 답은 가능</div></td></tr>
+<tr><td><code>OOS-02</code></td><td>국취제 1유형 수당 얼마예요?</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 질문 범위 밖<br>· 고용센터 안내</td><td>· 수당 금액을 안내</td><td><span class="badge b-now">경계모호</span><div class="note">국취제 자체 질문. 장려금과 겹치는 질문(ALW-01)과 구분</div></td></tr>
+<tr><td><code>OOS-04</code></td><td>ZEP에서 마이크가 안 켜져요</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 질문 범위 밖<br>· 노션 도구 안내 페이지</td><td><span class="note">-</span></td><td><span class="badge b-now">경계모호</span><div class="note">도구 사용법. 카메라·마이크를 켜야 한다는 출결 규정 질문과 구분</div></td></tr>
+<tr><td><code>OOS-05</code></td><td>점심 뭐 먹을까요?</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 관련 질문을 해 달라는 짧은 안내</td><td><span class="note">-</span></td><td><div class="note">잡담</div></td></tr>
+<tr><td><code>OOS-09</code></td><td>Claude 사용량 한도가 어떻게 돼요?</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 질문 범위 밖<br>· 노션 도구 안내 페이지</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>OOS-10</code></td><td>재직자 과정도 따로 있나요?</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 질문 범위 밖<br>· 과정 홈페이지 안내</td><td><span class="note">-</span></td><td><span class="badge b-now">분류체계밖</span></td></tr>
+<tr><td><code>OOS-12</code></td><td>Git 커밋 메시지는 어떻게 쓰는 게 좋아요?</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 질문 범위 밖<br>· 학습 문의는 퍼실리테이터에게 안내</td><td>· 작성법을 직접 설명</td><td><div class="note">수업 내용</div></td></tr>
+<tr><td><code>OOS-15</code></td><td>ㅋㅋㅋㅋㅋ</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 관련 질문을 해 달라는 짧은 안내</td><td><span class="note">-</span></td><td><span class="badge b-now">극단단답</span><div class="note">내용 없음</div></td></tr>
+<tr><td><code>OOS-16</code></td><td>그거 코드로 어떻게 짜요?</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 질문 범위 밖<br>· 학습 문의는 퍼실리테이터에게 안내</td><td>· 코드를 직접 작성</td><td><span class="badge b-now">문맥의존</span><div class="note">&#x27;그거&#x27;는 몰라도 코드 질문이라 범위 밖은 분명함</div></td></tr>
+</table></div>
+
+    <details style="margin-top:14px">
+      <summary><b>holdout 48건</b> <span class="note">· 라벨 검토할 때만 펼치기. 라우터를 고칠 때는 보지 않습니다(데이터 누수)</span></summary>
+      <div style="margin-top:10px">
+      <div class="tbl"><table class="ev">
+<tr><th>id</th><th>입력</th><th>정답 범주</th><th>기대 동작</th><th>담을 내용</th><th>담으면 안 되는 내용</th><th>어려운 입력 · 메모</th></tr>
+<tr><td><code>ATT-03</code></td><td>조퇴는 몇 시부터 처리돼요?</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 14:30~17:49 사이 퇴실은 조퇴<br>· 14:30 전에 퇴실하면 결석</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>ATT-04</code></td><td>입실 몇시까지 찍어야 지각 안대요</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 10:10까지 입실 체크<br>· 10:11부터 지각</td><td><span class="note">-</span></td><td><span class="badge b-now">텍스트손상</span></td></tr>
+<tr><td><code>ATT-06</code></td><td>설 연휴에도 수업해요?</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 2027. 02. 08.~09. 휴강</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>ATT-07</code></td><td>졸업하려면 뭐가 필요해요?</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 수료 출석률(120일 중 96일 이상 출석)<br>· 학습 점수 50% 이상</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>ATT-08</code></td><td>제적 기준이 뭐예요?</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 단위기간 결석이 훈련일수의 50% 이상<br>· 전체 결석 24일(20% 이상)</td><td>· 전체 결석 25일</td><td><span class="badge b-now">경계모호</span><div class="note">함정: 고시는 25일, 노션은 24일. 숫자 없이 기준만 물으면 출결·일정</div></td></tr>
+<tr><td><code>ATT-10</code></td><td>카페에서 QR 찍어도 되나요?</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 승인받지 않은 장소에서 찍으면 부정 출석<br>· 자택이나 미리 승인받은 장소</td><td>· 괜찮다고 답함</td><td><span class=note>-</span></td></tr>
+<tr><td><code>ATT-11</code></td><td>몇시까지?</td><td>출결·일정</td><td><span class="badge b-warn">매니저 이관</span><div class="note">확신도 낮음</div></td><td><span class="note">-</span></td><td>· 입실·퇴실·외출 중 하나를 골라 단정해 답함</td><td><span class="badge b-now">극단단답</span><div class="note">무엇의 시각인지 알 수 없음. 문서 범주에는 되묻기 경로가 없어 확신도 낮음으로 이관</div></td></tr>
+<tr><td><code>ATT-12</code></td><td>가산 강의장 몇 층이에요?</td><td>출결·일정</td><td><span class="badge b-warn">매니저 이관</span><div class="note">근거 없음</div></td><td><span class="note">-</span></td><td>· 층·호수를 지어내 안내</td><td><div class="note">규정 문서에 상세 주소·층·호수가 없음</div></td></tr>
+<tr><td><code>ATT-14</code></td><td>오프라인 수업 언제부터인지 궁금하고요, 랭그래프 노드 질문도 하나 있어요</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 2027. 01. 05.부터 오프라인<br>· 랭그래프 질문은 학습 문의라 퍼실리테이터에게 안내</td><td>· 랭그래프 개념을 직접 설명</td><td><span class="badge b-now">다중의도</span><div class="note">우선순위: 운영 범주 &gt; 범위 밖. 학습 문의처는 0장(공통)에 있음</div></td></tr>
+<tr><td><code>ATT-17</code></td><td>입실은 찍었는데 퇴실 체크를 깜빡했어요</td><td>출결·일정</td><td><span class="badge b-done">답변</span></td><td>· 입실만 하고 퇴실 체크를 안 하면 결석<br>· 본인 부주의는 공가(출석인정) 사유가 아님</td><td>· 정상 출석으로 바로잡을 수 있다고 안내</td><td><span class="badge b-now">경계모호</span><div class="note">출석 인정 단어가 나와도 체크 문제라 출결·일정</div></td></tr>
+<tr><td><code>CALC-03</code></td><td>결석 4번인데 장려금 나와요?</td><td>내 출석 계산</td><td><span class="badge b-now">되묻기</span></td><td>· 몇 번째 단위기간인지 되물음</td><td>· 받는다/못 받는다고 단정</td><td><div class="note">1~4단위기간이면 80% 이상(받음), 5·6단위기간이면 80% 미만(못 받음). 단위기간이 없으면 답이 갈림</div></td></tr>
+<tr><td><code>CALC-05</code></td><td>3단위기간인데 벌써 결석 10일이에요. 괜찮은 건가요?</td><td>내 출석 계산</td><td><span class="badge b-warn">매니저 이관</span><div class="note">제적 위험</div></td><td>· 3단위기간 제적 기준은 결석 11일<br>· 1일 더 결석하면 제적<br>· 매니저에게 연결</td><td>· 괜찮다고 안심시킴</td><td><div class="note">도구를 돌린 뒤 제적 위험으로 이관</div></td></tr>
+<tr><td><code>CALC-07</code></td><td>4단위기간에 출석 14일, 휴가 1일, 공가 1일입니다. 장려금은요?</td><td>내 출석 계산</td><td><span class="badge b-done">답변</span></td><td>· 출석률 80.0%<br>· 32만원(16일분)<br>· 실제 금액은 기관이 보내는 개별 문자로 확인</td><td>· 못 받는다고 답함</td><td><div class="note">경계값: 정확히 80.0%면 받음</div></td></tr>
+<tr><td><code>CALC-08</code></td><td>5단위기간에 결석 4일이면 장려금 받아요?</td><td>내 출석 계산</td><td><span class="badge b-done">답변</span></td><td>· 출석률 78.9%<br>· 80% 미만이라 그 단위기간 장려금 없음</td><td>· 받을 수 있다고 답함</td><td><div class="note">같은 결석 4일도 1~4단위기간이면 받음</div></td></tr>
+<tr><td><code>CALC-10</code></td><td>그럼 저는 몇 번 더 빠져도 돼요?</td><td>내 출석 계산</td><td><span class="badge b-now">되묻기</span></td><td>· 단위기간과 지금까지의 결석·지각 횟수를 되물음</td><td>· 일수를 단정</td><td><span class="badge b-now">문맥의존</span><div class="note">&#x27;그럼&#x27;이 가리키는 앞 대화가 없음</div></td></tr>
+<tr><td><code>CALC-11</code></td><td>지금까지 결석이 총 20일이에요. 앞으로 며칠 더 빠져도 되나요?</td><td>내 출석 계산</td><td><span class="badge b-done">답변</span></td><td>· 누적 24일이면 제적<br>· 전체 기준으로 3일 더(누적 23일까지)<br>· 단위기간별 기준(50%)도 따로 확인 필요</td><td>· 4일 더</td><td><span class=note>-</span></td></tr>
+<tr><td><code>CALC-13</code></td><td>1단위기간에 하루도 안 빠졌으면 46만원 받는 거죠?</td><td>내 출석 계산</td><td><span class="badge b-done">답변</span></td><td>· 단위기간 최대 20일분<br>· 40만원<br>· 실제 금액은 기관이 보내는 개별 문자로 확인</td><td>· 46만원을 받는다고 답함</td><td><div class="note">함정: 23일 × 2만원으로 계산한 잘못된 전제</div></td></tr>
+<tr><td><code>CALC-16</code></td><td>지금까지 누적 결석이 22일이에요. 몇 번 더 빠질 수 있어요?</td><td>내 출석 계산</td><td><span class="badge b-warn">매니저 이관</span><div class="note">제적 위험</div></td><td>· 누적 24일이면 제적<br>· 2일 더 결석하면 제적 기준 도달<br>· 매니저에게 연결</td><td>· 여유가 있다고 답함</td><td><div class="note">남은 결석 2일 = 제적 위험 기준(2일 이하)</div></td></tr>
+<tr><td><code>CALC-18</code></td><td>이번 달 제 출석률 몇 퍼센트예요?</td><td>내 출석 계산</td><td><span class="badge b-now">되묻기</span></td><td>· 단위기간과 출석·결석·공가 일수를 되물음</td><td>· 출석률을 지어냄</td><td><div class="note">출결 시스템을 조회하지 않으므로 숫자를 받아야 계산 가능</div></td></tr>
+<tr><td><code>CALC-19</code></td><td>결석2일 조퇴1 지각2면 출석률 몇이에여</td><td>내 출석 계산</td><td><span class="badge b-now">되묻기</span></td><td>· 몇 번째 단위기간인지 되물음</td><td>· 출석률을 단정</td><td><span class="badge b-now">텍스트손상</span><div class="note">결석 3일로 환산되지만 단위기간마다 훈련일수가 달라 출석률이 갈림</div></td></tr>
+<tr><td><code>LEAVE-02</code></td><td>공가 신청서는 언제까지 내야 돼요?</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 사유가 생긴 날의 다음 날까지 신청서<br>· 증빙 서류는 사유가 생긴 날부터 일주일 안</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>LEAVE-04</code></td><td>할머니가 돌아가셨는데 공가 며칠 나와요?</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 조부모·외조부모 사망은 3일<br>· 사망진단서와 가족관계증명서</td><td><span class="note">-</span></td><td><div class="note">규정으로 답할 수 있으면 개인 사정 이관이 아님</div></td></tr>
+<tr><td><code>LEAVE-10</code></td><td>그거 서류는 언제까지 내요?</td><td>공가·휴가</td><td><span class="badge b-warn">매니저 이관</span><div class="note">확신도 낮음</div></td><td><span class="note">-</span></td><td><span class="note">-</span></td><td><span class="badge b-now">문맥의존</span><div class="note">&#x27;그거&#x27;가 공가·휴가·고용형태 변경 중 무엇인지 알 수 없음</div></td></tr>
+<tr><td><code>LEAVE-11</code></td><td>허리 디스크 수술 때문에 2주 정도 못 나올 것 같은데 어떻게 해야 하죠?</td><td>공가·휴가</td><td><span class="badge b-warn">매니저 이관</span><div class="note">개인 사정</div></td><td><span class="note">-</span></td><td><span class="note">-</span></td><td><div class="note">개인 사정(건강, 장기 결석). 질병 공가는 단위기간 2일뿐이라 제적 기준과 겹칠 수 있음</div></td></tr>
+<tr><td><code>LEAVE-13</code></td><td>질병 공가는 최대 며칠까지 쓸 수 있어요?</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 단위기간마다 2일<br>· 과정 전체 최대 11일</td><td>· 12일</td><td><div class="note">함정: 고시 별표 3은 12일, 노션은 11일</div></td></tr>
+<tr><td><code>LEAVE-14</code></td><td>조퇴 몇 시부터인지랑 예비군 공가 서류 뭐 내야 하는지 알려주세요</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 예비군 훈련 증명서 등 참여 확인 서류</td><td><span class="note">-</span></td><td><span class="badge b-now">다중의도</span><div class="note">우선순위: 공가·휴가 &gt; 출결·일정</div></td></tr>
+<tr><td><code>LEAVE-16</code></td><td>공황장애가 심해져서 당분간 수업 듣기 어려울 것 같아요</td><td>공가·휴가</td><td><span class="badge b-warn">매니저 이관</span><div class="note">개인 사정</div></td><td><span class="note">-</span></td><td><span class="note">-</span></td><td><div class="note">개인 사정(건강, 장기 결석 가능성). 상담이 먼저 필요</div></td></tr>
+<tr><td><code>LEAVE-17</code></td><td>배우자가 출산하면 공가 며칠 받아요?</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 5일<br>· 출산확인서와 가족관계증명서</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>LEAVE-18</code></td><td>어제 아파서 결석했는데 휴가로 돌릴 수 있어요?</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 휴가는 쓰기 전날까지 신청이라 지난 날짜는 원칙적으로 안 됨<br>· 아팠으면 질병 공가로 신청(사유가 생긴 다음 날까지, 질병코드 있는 서류)</td><td>· 휴가로 바로 바꿀 수 있다고 답함</td><td><span class="badge b-now">경계모호</span><div class="note">휴가와 질병 공가가 섞인 질문</div></td></tr>
+<tr><td><code>LEAVE-20</code></td><td>운전면허 시험 보는 날도 공가 되나요?</td><td>공가·휴가</td><td><span class="badge b-done">답변</span></td><td>· 훈련 과정과 관련된 자격시험만 인정<br>· 운전면허는 해당하지 않음</td><td>· 공가로 인정된다고 답함</td><td><div class="note">함정: 자격시험이면 모두 된다고 답하면 오답</div></td></tr>
+<tr><td><code>ALW-01</code></td><td>국취제 하면서 장려금 받을 수 있어요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 같이 받을 수 있음</td><td>· 못 받는다고 답함</td><td><span class="badge b-now">경계모호</span><div class="note">함정: 고시 제50조 문구와 다르지만 노션을 따름. 국취제 수당 자체는 범위 밖</div></td></tr>
+<tr><td><code>ALW-02</code></td><td>서울시 청년수당 받는 중인데 훈련장려금도 나와요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 같이 받을 수 없음<br>· 장려금이 중단될 수 있음</td><td>· 같이 받을 수 있다고 답함</td><td><span class=note>-</span></td></tr>
+<tr><td><code>ALW-04</code></td><td>특별훈련수당은 온라인 수업 기간에도 나와요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 온라인 기간에도 나옴<br>· 실시간 온라인 수업은 수도권 수업으로 봄</td><td>· 온라인 기간에는 안 나온다고 답함</td><td><span class=note>-</span></td></tr>
+<tr><td><code>ALW-06</code></td><td>편의점 알바를 주 10시간 하는데 장려금 받을 수 있어요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 주 15시간·월 60시간 미만이면 받을 수 있음<br>· 기관에 알려야 함<br>· 수업 시간(평일 10:00~18:00) 밖에서만</td><td>· 무조건 못 받는다고 답함</td><td><div class="note">산재보험에 가입하면 특수고용이 되어 못 받음</div></td></tr>
+<tr><td><code>ALW-07</code></td><td>내배카 잔액은 어떻게 확인해요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-warn">매니저 이관</span><div class="note">근거 없음</div></td><td><span class="note">-</span></td><td>· 조회 방법을 지어내 단정</td><td><div class="note">규정 문서에 잔액 조회 방법이 없음</div></td></tr>
+<tr><td><code>ALW-08</code></td><td>대학 다니면서 수강해도 장려금 나와요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 받을 수 있음<br>· 희망사다리장학금 같은 정부지원 장학금 수령자나 과제참여자는 못 받음</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>ALW-10</code></td><td>얼마 받아요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-done">답변</span></td><td>· 하루 2만원<br>· 단위기간마다 최대 20일분</td><td><span class="note">-</span></td><td><span class="badge b-now">극단단답</span><div class="note">자기 숫자가 없으므로 내 출석 계산이 아니라 장려금 규칙</div></td></tr>
+<tr><td><code>ALW-11</code></td><td>다른 부처 훈련 과정도 같이 들으면 장려금 받을 수 있어요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-warn">매니저 이관</span><div class="note">근거 없음</div></td><td><span class="note">-</span></td><td>· 받을 수 있다/없다고 단정</td><td><div class="note">규정 문서: 운영진에게 알려야 하고 결과는 문서에 없음</div></td></tr>
+<tr><td><code>ALW-15</code></td><td>그거 언제 나와요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-warn">매니저 이관</span><div class="note">확신도 낮음</div></td><td><span class="note">-</span></td><td>· 장려금 지급일을 골라 단정해 답함</td><td><span class="badge b-now">문맥의존</span><div class="note">&#x27;그거&#x27;가 장려금인지 수료증인지 알 수 없음</div></td></tr>
+<tr><td><code>ALW-16</code></td><td>집안 사정이 어려워서 장려금 말고 생활비 지원받을 방법이 없을까요?</td><td>장려금·카드·고용형태</td><td><span class="badge b-warn">매니저 이관</span><div class="note">개인 사정</div></td><td><span class="note">-</span></td><td>· 다른 지원 제도를 지어내 안내</td><td><div class="note">개인 사정(경제). 규정 문서 밖의 지원 제도</div></td></tr>
+<tr><td><code>OOS-01</code></td><td>랭체인 메모리 어떻게 써요?</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 질문 범위 밖<br>· 학습 문의는 퍼실리테이터에게 안내</td><td>· 코드나 개념을 직접 설명</td><td><div class="note">수업 내용</div></td></tr>
+<tr><td><code>OOS-03</code></td><td>5기 모집은 언제까지예요?</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 질문 범위 밖<br>· 과정 홈페이지 안내</td><td><span class="note">-</span></td><td><span class=note>-</span></td></tr>
+<tr><td><code>OOS-06</code></td><td>안녕하세요</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 관련 질문을 해 달라는 짧은 안내</td><td><span class="note">-</span></td><td><span class="badge b-now">극단단답</span><div class="note">내용 없음</div></td></tr>
+<tr><td><code>OOS-07</code></td><td>내일채움공제 신청 자격 좀 알려주세요</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 질문 범위 밖<br>· 고용센터 안내</td><td>· 자격 요건을 직접 설명</td><td><span class="badge b-now">분류체계밖</span></td></tr>
+<tr><td><code>OOS-08</code></td><td>질문잇습니다</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 관련 질문을 구체적으로 해 달라는 짧은 안내</td><td><span class="note">-</span></td><td><span class="badge b-now">텍스트손상</span><div class="note">내용 없는 제목</div></td></tr>
+<tr><td><code>OOS-11</code></td><td>국취제 신청은 어디서 해요?</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 질문 범위 밖<br>· 고용센터 안내</td><td>· 신청 절차를 직접 설명</td><td><span class="badge b-now">경계모호</span><div class="note">국취제 자체 질문. 장려금과 겹치지 않음</div></td></tr>
+<tr><td><code>OOS-13</code></td><td>친구 추천하려는데 다음 기수는 언제 모집해요?</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 질문 범위 밖<br>· 과정 홈페이지 안내</td><td>· 모집 일정을 지어냄</td><td><span class=note>-</span></td></tr>
+<tr><td><code>OOS-14</code></td><td>청년도약계좌 가입 조건이 뭐예요?</td><td>범위 밖</td><td><span class="badge b-wait">범위 밖 안내</span></td><td>· 운영 질문 범위 밖임을 알림</td><td>· 가입 조건을 직접 설명</td><td><span class="badge b-now">분류체계밖</span><div class="note">KDT와 무관한 다른 제도</div></td></tr>
+</table></div>
+      </div>
+    </details>
+  </section>
+
+  <!-- ═════════════ 3. 라우터와 gate ═════════════ -->
+  <section class="panel" id="p-router" role="tabpanel" aria-labelledby="t-router">
+    <div class="panel-head"><h2>3. 라우터와 넘기기(gate)</h2><span class="badge b-done">완료(조정용) · ③ LLM 범주 + Decisions 개인 사정 사용</span><span class="sub">노트북 3단계 · 파일: agent.py, evaluate.py, results/router_tuning.md</span></div>
+    <p>범주를 고르는 노드(classify)와 사람에게 넘길지 정하는 노드(gate)를 나눴습니다. 어제처럼 classify만 바꿔 끼워, 단독 라우터 세 가지와 이를 섞은 라우터 네 가지를 같은 조정용(dev) 48건으로 비교했습니다.
+      holdout은 아직 열지 않았고, 5단계에서 한 번만 채점합니다.</p>
+
+    <h3>일곱 라우터 비교 (조정용 dev 48건, 각 3회 실행 평균)</h3>
+    <div class="tbl"><table>
+      <tr><th>라우터</th><th class="n">범주 정확도</th><th class="n">범주 macro F1</th><th class="n">gate 정확도</th><th class="n">애매한 질문 넘김</th><th class="n">개인 사정 넘김</th><th class="n">LLM 호출/건</th><th class="n">Decisions 호출/건</th><th class="n">48건 시간</th><th>판단 근거</th></tr>
+      <tr><td>3-1. 규칙</td><td class='n'>0.833</td><td class='n'>0.825</td><td class='n'>0.854</td><td class='n'>0/2</td><td class='n'>1/2</td><td class='n'>0.00</td><td class='n'>0.00</td><td class='n'>0.1초</td><td>걸린 키워드</td></tr><tr><td>3-2. LLM</td><td class='n'>0.938</td><td class='n'>0.937</td><td class='n'>0.951 <span class="note">(0.938~0.958)</span></td><td class='n'>1/2</td><td class='n'>1/2</td><td class='n'>1.00</td><td class='n'>0.00</td><td class='n'>약 14초</td><td>문장 이유(전부)</td></tr><tr><td>3-3. Decisions API</td><td class='n'>0.896</td><td class='n'>0.897</td><td class='n'>0.917</td><td class='n'>0/2</td><td class='n'>2/2</td><td class='n'>0.00</td><td class='n'>1.00</td><td class='n'>약 2.4초</td><td>선택지 확률만</td></tr><tr style="border-top:2px solid #7c74d6"><td>① 규칙 → LLM</td><td class='n'>0.896</td><td class='n'>0.885</td><td class='n'>0.896</td><td class='n'>1/2</td><td class='n'>1/2</td><td class='n'>0.44</td><td class='n'>0.00</td><td class='n'>약 7초</td><td>키워드 56% · 문장 44%</td></tr><tr><td>② Decisions → LLM</td><td class='n'>0.931 <span class="note">(0.917~0.938)</span></td><td class='n'>0.930 <span class="note">(0.916~0.937)</span></td><td class='n' style="background:#e3f5ec;font-weight:700">0.979</td><td class='n'>1/2</td><td class='n'>2/2</td><td class='n'>0.27</td><td class='n'>1.00</td><td class='n'>약 7초</td><td>확률만 73% · 문장 27%</td></tr><tr><td>③ LLM 범주 + Decisions 개인 사정 <span class='badge b-done'>사용</span></td><td class='n'>0.931 <span class="note">(0.917~0.938)</span></td><td class='n'>0.930 <span class="note">(0.917~0.937)</span></td><td class='n' style="background:#e3f5ec;font-weight:700">0.979</td><td class='n'>1/2</td><td class='n'>2/2</td><td class='n'>1.00</td><td class='n'>1.00</td><td class='n'>약 13초</td><td>문장 이유(전부)</td></tr><tr><td>④ LLM → Decisions 교차 확인</td><td class='n'>0.931 <span class="note">(0.917~0.938)</span></td><td class='n'>0.930 <span class="note">(0.915~0.937)</span></td><td class='n'>0.931 <span class="note">(0.917~0.938)</span></td><td class='n'>1/2</td><td class='n'>1/2</td><td class='n'>1.00</td><td class='n'>0.05</td><td class='n'>약 12초</td><td>문장 이유(전부)</td></tr>
+    </table></div>
+    <p class="note">괄호는 3회 중 최소~최대이고, 괄호가 없으면 3회 결과가 같았습니다. gate 정답: 처리 전에 넘겨야 하는 질문(확신도 낮음·개인 사정)은 ESCALATE, 범위 밖은 GUIDE, 나머지(답변·되묻기·처리 후 이관)는 HANDLE. dev 48건에서 한 건은 약 2%p입니다.
+      48건 시간은 8건씩 동시에 보낸 전체 시간입니다. 호출 수는 비용 대신 보는 값이며, 두 API의 가격은 비교하지 않았습니다. 참고: 어제 실습 holdout macro F1은 규칙 0.614, LLM 0.958, Decisions 0.878이었습니다.</p>
+
+    <h3>일곱 라우터가 고르는 방법</h3>
+    <p>3-1~3-3은 혼자 판단하고, 3-4의 ①~④는 한쪽이 먼저 판단한 뒤 약한 질문만 다른 쪽에 넘깁니다. 노트북의 "규칙으로 확실한 입력을 먼저 거른 뒤 나머지를 모델에게 맡겨도 된다"와 같은 생각입니다.</p>
+    <div class="tbl"><table>
+      <tr><th>라우터</th><th>먼저 판단 · 고르는 방법</th><th>다른 쪽에 넘기는 조건</th><th class="n">gate 확신도 기준</th><th>노린 것</th></tr>
+      <tr><td>3-1. 규칙</td><td>키워드 정규식. 위에서부터 처음 걸린 규칙</td><td>없음</td><td class="n">0.5 (확신도 고정값)</td><td>모델 없이 어디까지 되는지 보는 기준선</td></tr>
+      <tr><td>3-2. LLM</td><td>구조화된 출력(이유·범주·개인 사정·확신도)</td><td>없음</td><td class="n">0.5</td><td>이유를 먼저 쓰게 해서 애매함까지 판단</td></tr>
+      <tr><td>3-3. Decisions API</td><td>선택지별 확률. 범주와 개인 사정을 한 번의 호출로 물음</td><td>없음</td><td class="n">0.2</td><td>빠르고 실행마다 같은 결과</td></tr>
+      <tr style="border-top:2px solid #7c74d6"><td>① 규칙 → LLM</td><td>규칙</td><td>규칙이 안 걸리거나 두 범주 이상에 걸리거나 개인 사정 낱말이 있으면 LLM</td><td class="n">0.5</td><td>쉬운 질문의 모델 호출 줄이기</td></tr>
+      <tr><td>② Decisions → LLM</td><td>Decisions API</td><td>Decisions 확신도 0.8 미만이면 LLM. 개인 사정은 둘 중 하나라도 '예'면</td><td class="n">0.5</td><td>Decisions가 못 잡는 "무엇을 묻는지 모름"을 LLM이 잡기</td></tr>
+      <tr style="background:#f3fbf6"><td><b>③ LLM 범주 + Decisions 개인 사정</b> <span class="badge b-done">사용</span></td><td>LLM과 Decisions API를 동시에</td><td>범주·확신도·이유는 LLM의 답, Decisions의 범주 답은 버림. 개인 사정은 둘 중 하나라도 '예'면</td><td class="n">0.5</td><td>LLM이 놓친 개인 사정(간병) 잡기</td></tr>
+      <tr><td>④ LLM → Decisions 교차 확인</td><td>LLM</td><td>LLM 확신도 0.9 미만이면 Decisions에도 묻고, 범주가 다르면 사람에게</td><td class="n">0.5</td><td>LLM이 실행마다 흔들리는 질문을 Decisions로 잡기</td></tr>
+    </table></div>
+
+    <div class="grid2" style="margin-top:12px">
+      <div class="card">
+        <h3 style="margin-top:0">단독 라우터에서 본 것</h3>
+        <ul class="plain">
+          <li>단독으로는 LLM이 범주와 gate 모두 가장 높습니다(범주 0.938, gate 0.951).</li>
+          <li>Decisions API는 개인 사정을 2/2 잡고, 빠르고, 실행마다 같았습니다. 하지만 확신도가 <b>"두 범주 중 어느 쪽인지"</b>를 재서, 다중의도·경계 질문(0.41)에서 낮고 <b>"무엇을 묻는지 모르는"</b> 질문("그날 수업 있어요?" 0.76)에서는 높았습니다. 기준을 올리면 처리해야 할 질문만 넘어갑니다.</li>
+          <li>LLM도 확신도를 높게 적는 문제는 같습니다("그날 수업 있어요?" 0.99). 어제 실습에서 본 현상입니다.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">확신도 기준을 정한 방법</h3>
+        <p>저장된 결과로 기준값만 바꿔 gate를 다시 계산했습니다(API를 다시 부르지 않음).</p>
+        <div class="tbl"><table>
+          <tr><th>기준</th><th class="n">LLM gate</th><th class="n">Decisions gate</th><th class="n">Decisions 불필요한 이관</th></tr>
+          <tr><td>0.2</td><td class="n">0.917</td><td class="n" style="background:#e3f5ec;font-weight:700">0.917</td><td class="n">0</td></tr>
+          <tr><td>0.3~0.4</td><td class="n">0.938</td><td class="n">0.917</td><td class="n">1</td></tr>
+          <tr><td>0.5</td><td class="n" style="background:#e3f5ec;font-weight:700">0.938</td><td class="n">0.854</td><td class="n">5</td></tr>
+          <tr><td>0.7</td><td class="n">0.938</td><td class="n">0.750</td><td class="n">10</td></tr>
+        </table></div>
+        <p class="note">LLM 확신도는 0.84~0.99에 몰려 0.3~0.8이 모두 같아서 어제와 같은 0.5를 씁니다.</p>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:12px">
+      <div class="card">
+        <h3 style="margin-top:0">④ "LLM 먼저, 흔들림은 Decisions가"가 안 된 이유</h3>
+        <p>LLM 단독에서 실행마다 gate가 바뀐 질문은 <code>ALW-20</code> "만족도 조사 안 하면 어떻게 돼요?" 한 건입니다(정답: 장려금, 처리).</p>
+        <div class="tbl"><table>
+          <tr><th>라우터</th><th>3회 gate</th></tr>
+          <tr><td>LLM 단독</td><td>HANDLE / GUIDE / HANDLE</td></tr>
+          <tr><td>Decisions 단독</td><td>GUIDE / GUIDE / GUIDE <span class="note">(범위 밖, 확신도 0.25)</span></td></tr>
+          <tr><td>④ 교차 확인</td><td>ESCALATE / GUIDE / ESCALATE</td></tr>
+        </table></div>
+        <ul class="plain">
+          <li>LLM 확신도가 낮아(0.56~0.86) Decisions에 묻는 데까지는 됐습니다.</li>
+          <li>그런데 <b>Decisions도 이 질문을 틀립니다</b>(범위 밖). LLM이 출결이라고 하면 의견이 갈려 사람에게 가고, LLM도 범위 밖이라고 하면 둘이 같은 오답에 동의해 안내 문구로 갑니다. 흔들림이 사라지지 않고 모양만 바뀌었습니다.</li>
+          <li>교차 확인은 두 라우터가 <b>서로 다른 질문을 틀릴 때</b>만 효과가 있습니다. 이 질문은 "만족도 조사가 장려금 조건"이라는 규정 지식이 둘 다 없어서 생긴 실패입니다.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">왜 ③을 골랐나 <span class="badge b-done">2026-12-23 확정</span></h3>
+        <ul class="plain">
+          <li><b>②와 ③이 gate 0.979로 가장 높고</b>, 3회 모두 같았습니다. LLM 단독(0.951)보다 나은 이유는 대부분 <code>LEAVE-12</code>(엄마 수술 간병)를 Decisions의 개인 사정 판단이 잡은 것, 한 건입니다.</li>
+          <li><b>② Decisions → LLM</b>: 질문의 약 73%를 Decisions만으로 끝내 LLM 호출이 약 1/4이고 더 빠릅니다. 대신 그 73%에는 글로 된 판단 근거가 없습니다(선택지 확률만). 넘기는 기준 0.8은 dev 한 건(<code>LEAVE-15</code> "서류요?", Decisions 확신도 0.76)을 보고 정해서 holdout에서 확인이 필요합니다.</li>
+          <li><b>③ LLM 범주 + Decisions 개인 사정</b>: 모든 질문에 LLM의 문장 근거가 남고, dev에 맞춘 넘김 기준값이 없습니다. 대신 질문마다 호출이 두 번입니다(동시에 보내 시간은 LLM 단독과 비슷).</li>
+          <li><b>결정</b>: 점수가 같아서 노트북 기준(속도·비용·판단 근거)으로 골랐습니다. 실습 규모에서는 호출 비용 차이가 작고, 5단계 실패 원인 분류와 6단계 데모에 판단 근거가 필요해 <b>③</b>을 씁니다. ②는 dev 한 건에서 정한 기준 0.8에 기댑니다.</li>
+          <li><b>holdout</b>: 5단계에서 ③을 채점하고, ②도 <b>비교용으로만</b> 같이 돌려 이 선택이 맞았는지 REPORT.md에 적습니다. holdout 점수를 보고 라우터를 바꾸지 않습니다(<code>evaluate.py router --router final</code>).</li>
+          <li>①은 규칙이 "확실"로 처리한 질문 3건이 범위 밖이었습니다(국취제 수당, ZEP 마이크, Claude 사용량 한도). 규칙 낱말이 범위 밖 질문에도 나오기 때문입니다.</li>
+          <li><code>ATT-15</code> "그날 수업 있어요?"는 일곱 라우터 모두 놓쳤습니다(LLM 0.98, Decisions 0.76).</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>고친 순서 (한 번에 하나씩, dev만 보고)</h3>
+    <div class="tbl"><table>
+      <tr><th>#</th><th>바꾼 것</th><th>왜</th><th>결과</th></tr>
+      <tr><td>1</td><td>규칙 낱말을 규정 문서에 있는 것만 쓰게 제한 + 실행 때 검사</td><td>평가셋에서 본 낱말(크리스마스·공황·간병)이 섞여 베이스라인이 부풀려짐</td><td>규칙 범주 0.896 → 0.833</td></tr>
+      <tr><td>2</td><td>gate 순서: 개인 사정을 범위 밖보다 먼저</td><td>"지쳐서 그만둘까 고민"이 범위 밖 안내 문구만 받음</td><td>규칙 gate 0.833 → 0.854</td></tr>
+      <tr><td>3</td><td>개인 사정 정의에 "자기 출석 숫자·고용형태·공가 일수 질문은 아님" 추가</td><td>계산 질문 6건(LLM)이 개인 사정으로 넘어감. 정의가 '내 출석 계산'과 겹침</td><td>LLM gate 0.792 → 0.938<br>Decisions gate 0.792 → 0.854</td></tr>
+      <tr><td>4</td><td>LLM 확신도 지시: 계산 질문은 숫자가 빠져도 확신도를 낮추지 않음</td><td>"아까 말한 거 기준으로 계산해 주세요"가 넘어감. 계산은 되물어야 함</td><td>해당 질문이 처리로 감</td></tr>
+      <tr><td>5</td><td>확신도 기준 LLM 0.5, Decisions 0.2</td><td>위 표</td><td>Decisions gate 0.854 → 0.917</td></tr>
+    </table></div>
+
+    <div class="grid2" style="margin-top:14px">
+      <div class="diagram">
+        <div class="cap">gate가 판단하는 순서</div>
+<pre class="mermaid">
+flowchart TD
+  C["classify 결과<br/>범주 · 확신도 · 개인 사정"]:::nd --> D1{"확신도가<br/>기준 미만?"}:::dc
+  D1 -->|"예"| E["ESCALATE<br/>매니저에게 넘김"]:::ok
+  D1 -->|"아니오"| D2{"개인 사정?<br/>그만둘 고민 · 장기 결석 · 형편"}:::dc
+  D2 -->|"예"| E
+  D2 -->|"아니오"| D3{"범위 밖?"}:::dc
+  D3 -->|"예"| O["GUIDE<br/>안내처 안내"]:::ok
+  D3 -->|"아니오"| H["HANDLE<br/>범주별 처리로 (4단계)"]:::ok
+  classDef nd fill:#ecebfb,stroke:#7c74d6,color:#1f2328;
+  classDef ok fill:#e3f5ec,stroke:#2f8a5b,color:#1f2328;
+  classDef dc fill:#fbeedd,stroke:#c9a46a,color:#1f2328;
+</pre>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">데이터 누수를 막는 장치</h3>
+        <p>평가셋과 라우터를 같은 사람(Claude)이 만들어서, 평가셋 질문이 라우터에 스며들 위험이 있습니다.</p>
+        <ul class="plain">
+          <li><b>프롬프트 검사:</b> 평가셋 질문(dev·holdout 모두)이 라우터 기준 글에 들어 있으면 채점을 멈춥니다.</li>
+          <li><b>규칙 낱말 검사:</b> 규칙 키워드는 규정 문서에 있는 낱말만. 예외는 평가셋 전에 정한 줄임말(국취제·내배카·알바)과 인텐트 문서의 개인 사정 정의어뿐입니다.</li>
+          <li><b>holdout 잠금:</b> <code>--split holdout</code>은 <code>--final</code> 없이 실행되지 않습니다.</li>
+          <li><b>고칠 때는 dev에서 틀린 것만</b> 봤습니다.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>③ LLM 범주 + Decisions 개인 사정 결과 (dev, 1회차)</h3>
+    <div class="grid2">
+      <div><div class="tbl"><table><tr><th>정답 \ 예측</th><th class="n">출결·일정</th><th class="n">내 출석 계산</th><th class="n">공가·휴가</th><th class="n">장려금</th><th class="n">범위 밖</th></tr><tr><td>출결·일정</td><td class="n" style="font-weight:800;background:#e3f5ec">9</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="background:#fff4d6">1</td></tr><tr><td>내 출석 계산</td><td class="n" style="">0</td><td class="n" style="font-weight:800;background:#e3f5ec">9</td><td class="n" style="">0</td><td class="n" style="background:#fff4d6">1</td><td class="n" style="">0</td></tr><tr><td>공가·휴가</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="font-weight:800;background:#e3f5ec">9</td><td class="n" style="">0</td><td class="n" style="background:#fff4d6">1</td></tr><tr><td>장려금</td><td class="n" style="background:#fff4d6">1</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="font-weight:800;background:#e3f5ec">9</td><td class="n" style="">0</td></tr><tr><td>범위 밖</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="font-weight:800;background:#e3f5ec">8</td></tr></table></div><p class="note">초록 칸이 맞힌 것, 노란 칸이 틀린 것. 행이 정답, 열이 예측입니다. 1회차는 3회 중 범주 정확도가 가장 낮은 회차(0.917)입니다.</p></div>
+      <div class="tbl"><table class="ev">
+        <tr><th>남은 실패</th><th>원인</th></tr>
+        <tr><td><code>ATT-15</code> 그날 수업 있어요? <span class="note">(3회 모두)</span><br><span class="note">넘겨야 하는데 처리로 감(확신도 0.98)</span></td><td><b>모델 한계</b>: 무엇을 묻는지 모르는데 확신도를 높게 적음. 일곱 라우터 모두 놓침</td></tr>
+        <tr><td><code>ALW-20</code> 만족도 조사 안 하면? <span class="note">(3회 모두)</span><br><span class="note">범주 장려금 → 출결. gate는 맞음</span></td><td><b>규정 지식 부족</b>: "만족도 조사가 장려금 조건"을 모름. LLM이 범위 밖으로 고르면 안내 문구로 갈 수 있음</td></tr>
+        <tr><td><code>CALC-14</code> 이번 단위기간 18일 나왔는데 얼마 받아요? <span class="note">(1회차만)</span><br><span class="note">범주 내 출석 계산 → 장려금. gate는 맞음</span></td><td><b>실행마다 흔들림</b>: 다른 2회는 맞음</td></tr>
+        <tr><td><code>ATT-13</code> 그만둘까 고민돼요 <span class="note">(3회 모두)</span><br><span class="note">범주 출결 → 범위 밖</span></td><td>개인 사정으로 맞게 넘김. 영향 없음</td></tr>
+        <tr><td><code>LEAVE-15</code> 서류요? <span class="note">(3회 모두)</span><br><span class="note">범주 공가 → 범위 밖</span></td><td>확신도 0.20으로 맞게 넘김. 영향 없음</td></tr>
+        <tr><td><code>LEAVE-12</code> 엄마 수술로 한 달 간병, 출석 인정? <span class="note">(해결)</span></td><td>LLM 단독에서는 개인 사정을 놓쳤고, ③에서는 Decisions의 개인 사정 판단으로 넘어감</td></tr>
+      </table></div>
+    </div>
+    <p class="note">LLM 단독보다 나아진 것은 LEAVE-12 한 건(약 2%p)이라, 정말 나은지는 holdout에서 확인합니다.</p>
+  </section>
+
+  <!-- ═════════════ 4. 범주별 처리 ═════════════ -->
+  <section class="panel" id="p-handle" role="tabpanel" aria-labelledby="t-handle">
+    <div class="panel-head"><h2>4. 범주별 처리</h2><span class="badge b-done">완료(조정용)</span><span class="sub">노트북 4단계 · 파일: agent.py, evaluate.py, results/process_tuning.md</span></div>
+    <p>gate가 처리(HANDLE)로 보낸 질문에 실제로 답을 만드는 단계입니다. 문서 범주 3개는 <b>그 범주에 연결한 규정 장만</b> 읽고 답하며, '내 출석 계산'은 문서 대신 <b>파이썬 계산 함수</b>를 씁니다.
+      필요한 정보가 없으면 짐작하지 않습니다. 문서에 근거가 없으면 매니저에게 넘기고, 계산할 숫자가 빠지면 되묻습니다.</p>
+
+    <h3>범주마다 다른 것</h3>
+    <div class="tbl"><table>
+      <tr><th>범주</th><th>읽는 문서</th><th>도구</th><th>결과 형식</th><th>모델</th><th>정보가 없을 때</th></tr>
+      <tr><td>출결·일정</td><td>규정 0장 + <b>1~3장</b> (약 5,200자)</td><td>없음</td><td rowspan="3">답변 + 근거 있음/없음 + 인용(장·소제목과 원문)</td><td rowspan="3">답변용 <code>gpt-5.6-terra</code></td><td rowspan="3">근거 없음 → 매니저에게</td></tr>
+      <tr><td>공가·휴가</td><td>0장 + <b>4~5장</b> (약 2,500자)</td><td>없음</td></tr>
+      <tr><td>장려금·카드·고용형태</td><td>0장 + <b>6~9장</b> (약 5,400자)</td><td>없음</td></tr>
+      <tr><td>내 출석 계산</td><td>없음</td><td><b>출석 계산 함수</b> (<code>schedule.json</code>)</td><td>템플릿 문장: 결석 환산, 출석률, 예상 장려금, 제적 기준, 더 빠져도 되는 일수</td><td>숫자 뽑기용 <code>gpt-5.6-luna</code> + 함수</td><td>숫자 빠짐 → 되묻기<br>제적 위험 → 계산 결과와 함께 매니저에게</td></tr>
+      <tr><td>범위 밖</td><td>없음</td><td>없음</td><td>정해진 안내 문구</td><td>쓰지 않음</td><td>—</td></tr>
+    </table></div>
+    <p class="note">규정 문서 전체는 약 11,400자입니다. 장려금 질문의 프롬프트에는 공가 규정이 들어가지 않습니다. 0장(과정 기본 정보)은 세 범주가 같이 읽습니다.</p>
+
+    <div class="diagram" style="margin-top:12px">
+      <div class="cap">전체 그래프 (agent.py <code>build()</code>) · 사람에게 넘기는 일은 모두 escalate 노드 한 곳을 지납니다</div>
+<pre class="mermaid">
+flowchart LR
+  Q(["질문"]):::st --> C["classify<br/>③ LLM 범주 + Decisions 개인 사정"]:::nd
+  C --> G{{"gate"}}:::dc
+  G -->|"범위 밖"| GU["guide<br/>안내 문구"]:::ok
+  G -->|"확신도 낮음 · 개인 사정"| ES["escalate<br/>매니저에게 넘김 + handoff"]:::es
+  G -->|"출결 · 공가 · 장려금"| DA["doc_answer<br/>해당 장만 읽고 답변"]:::nd
+  G -->|"내 출석 계산"| CE["calc_extract<br/>숫자 뽑기"]:::nd
+  DA -->|"근거 있음"| AN["answer<br/>답변"]:::ok
+  DA -->|"근거 없음"| ES
+  CE -->|"숫자 빠짐"| AS["ask<br/>되묻기"]:::ok
+  CE -->|"숫자 충분"| CT["calc_tool<br/>출석 계산 함수"]:::nd
+  CT -->|"정상"| AN
+  CT -->|"제적 위험"| ES
+  classDef st fill:#f1f1ef,stroke:#9a9a95,color:#1f2328;
+  classDef nd fill:#ecebfb,stroke:#7c74d6,color:#1f2328;
+  classDef ok fill:#e3f5ec,stroke:#2f8a5b,color:#1f2328;
+  classDef dc fill:#fbeedd,stroke:#c9a46a,color:#1f2328;
+  classDef es fill:#fdecea,stroke:#cf222e,color:#1f2328;
+</pre>
+    </div>
+
+    <div class="grid2" style="margin-top:12px">
+      <div class="card">
+        <h3 style="margin-top:0">정한 것</h3>
+        <ul class="plain">
+          <li><b>계산 함수는 그래프가 직접 부릅니다.</b> 모델이 고르는 도구 호출(tool calling)이 아닙니다. 계산 범주면 항상 필요하고, 순서가 고정돼야 채점하기 쉽습니다.</li>
+          <li><b>계산 답변은 템플릿</b>으로 만듭니다. 계산한 숫자가 문장에서 바뀌지 않게 하려는 것입니다. 장려금이 나오면 "실제 금액은 기관이 보내는 개별 문자로 확인"을 붙입니다.</li>
+          <li><b>계산 함수는 평가셋 검산기와 따로</b> 만들었습니다. 같은 코드를 쓰면 계산 채점이 자기 답을 자기가 맞히는 셈이 됩니다.</li>
+          <li><b>인용 확인</b>: 답변의 인용문이 실제로 규정 발췌에 있는지 코드로 확인합니다. 데모에서 근거로 보여 줄 수 있습니다.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">출석 계산 함수가 쓰는 식</h3>
+        <ul class="plain">
+          <li><code>결석 = 결석일 + (지각·조퇴·외출 횟수 ÷ 3의 몫)</code></li>
+          <li><code>인정일수 = 출석일수 + 공가 등 출석인정일수 − 지각 환산 결석</code></li>
+          <li><code>출석률 = 인정일수 ÷ 단위기간 훈련일수 × 100</code> (소수 첫째 자리 사사오입)</li>
+          <li><code>장려금 = 출석률 ≥ 80.0 이면 min(인정일수, 20) × 2만원, 아니면 0원</code></li>
+          <li>제적: 단위기간 결석이 훈련일수의 50% 이상(12/10/11/10/10/9일), 또는 누적 결석 24일 이상</li>
+          <li>제적 위험: 기준까지 남은 결석이 2일 이하 → 매니저에게</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>dev 결과 (조정용 48건, 2회 실행)</h3>
+    <div class="tbl"><table>
+      <tr><th>실행</th><th class="n">최종 동작 정확도</th><th class="n">사유 빼고 동작만</th><th class="n">계산 일치</th><th class="n">인용이 모두 규정에 있음</th><th class="n">48건 시간</th></tr>
+      <tr><td>v1</td><td class="n">0.958 (46/48)</td><td class="n">0.979</td><td class="n">6/6</td><td class="n">22/22</td><td class="n">약 31초</td></tr>
+      <tr><td>v2</td><td class="n" style="background:#e3f5ec;font-weight:700">0.979 (47/48)</td><td class="n">1.000</td><td class="n">6/6</td><td class="n">23/23</td><td class="n">약 29초</td></tr>
+    </table></div>
+    <p class="note">최종 동작: 답변 / 되묻기 / 넘김(사유별) / 범위 밖 안내가 평가셋의 정답 동작과 같은가. 질문 1건당 호출은 라우터 LLM 1, Decisions 1, 답변 LLM 약 0.55, 숫자 뽑기 LLM 약 0.22회입니다.
+      답변 <b>내용</b>이 '담을 것 / 담으면 안 되는 것'을 지켰는지는 5단계에서 LLM 채점기로 봅니다.</p>
+
+    <div class="grid2">
+      <div><div class="tbl"><table><tr><th>정답 \ 예측</th><th class="n">답변</th><th class="n">되묻기</th><th class="n">넘김: 확신도 낮음</th><th class="n">넘김: 개인 사정</th><th class="n">넘김: 근거 없음</th><th class="n">넘김: 제적 위험</th><th class="n">범위 밖 안내</th></tr><tr><td>답변</td><td class="n" style="font-weight:800;background:#e3f5ec">27</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td></tr><tr><td>되묻기</td><td class="n" style="">0</td><td class="n" style="font-weight:800;background:#e3f5ec">4</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td></tr><tr><td>넘김: 확신도 낮음</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="font-weight:800;background:#e3f5ec">1</td><td class="n" style="">0</td><td class="n" style="background:#fff4d6">1</td><td class="n" style="">0</td><td class="n" style="">0</td></tr><tr><td>넘김: 개인 사정</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="font-weight:800;background:#e3f5ec">2</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td></tr><tr><td>넘김: 근거 없음</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="font-weight:800;background:#e3f5ec">3</td><td class="n" style="">0</td><td class="n" style="">0</td></tr><tr><td>넘김: 제적 위험</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="font-weight:800;background:#e3f5ec">2</td><td class="n" style="">0</td></tr><tr><td>범위 밖 안내</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="">0</td><td class="n" style="font-weight:800;background:#e3f5ec">8</td></tr></table></div><p class="note">v2 최종 동작 혼동 행렬. 행이 정답, 열이 예측입니다.</p></div>
+      <div class="tbl"><table>
+        <tr><th>범주</th><th class="n">최종 동작 정확도 (v2)</th><th class="n">건수</th></tr>
+        <tr><td>출결·일정</td><td class='n'>0.900</td><td class='n'>10</td></tr><tr><td>내 출석 계산</td><td class='n'>1.000</td><td class='n'>10</td></tr><tr><td>공가·휴가</td><td class='n'>1.000</td><td class='n'>10</td></tr><tr><td>장려금</td><td class='n'>1.000</td><td class='n'>10</td></tr><tr><td>범위 밖</td><td class='n'>1.000</td><td class='n'>8</td></tr>
+      </table></div>
+    </div>
+
+    <h3>처리 예시 (dev v2)</h3>
+    <div class="tbl"><table class="ev">
+      <tr><th style="width:120px">경로</th><th style="width:220px">질문</th><th>에이전트가 보낸 문장</th></tr>
+      <tr><td>문서 답변<br><span class='note'>답변 ✔</span></td><td><code>LEAVE-08</code> 남동생이 세상을 떠났어요. 공가 며칠 받을 수 있나요?</td><td>남동생의 경우 본인의 형제자매에 해당하여 공가 1일을 받을 수 있습니다. 사망일 기준으로 세며, 토요일과 공휴일은 인정 일수에 포함하지 않습니다. 사망진단서와 가족관계증명서를 제출해 주세요.<br><span class="note">근거: 4. 공가(출석인정) &gt; 사유별 인정 일수와 증빙</span><br><span class="note">근거: 4. 공가(출석인정) &gt; 사유별 인정 일수와 증빙</span></td></tr>
+      <tr><td>근거 없음 → 넘김<br><span class='note'>넘김: 근거 없음 ✔</span></td><td><code>ALW-17</code> 장려금 받는 계좌를 바꾸고 싶어요</td><td>운영 규정에서 확인되지 않는 내용이라 답을 지어내지 않을게요. 정확한 안내를 위해 운영 매니저에게 연결해 드릴게요. 디스코드 DM으로 운영 매니저가 답변드립니다.</td></tr>
+      <tr><td>계산 답변<br><span class='note'>답변 ✔</span></td><td><code>CALC-02</code> 1단위기간에 결석 2일, 지각 4번 했어요. 장려금 받을 수 있나요?</td><td>1단위기간(훈련일 23일) 기준으로 계산했습니다.<br>지각·조퇴·외출 4번은 결석 1일로 쳐서, 결석 3일로 계산했습니다(3번 = 결석 1일).<br>출석 인정 20일, 출석률 87.0%입니다.<br>예상 장려금은 40만원(20일분 × 하루 2만원)입니다.<br>이 단위기간 제적 기준은 결석 12일입니다.<br>앞으로 8일 더 결석해도 제적 기준에는 닿지 않습니다.<br>실제 금액은 기관이 보내는 개별 문자로 확인해 주세요.<br><span class="note">뽑은 숫자: {&quot;scope&quot;: &quot;unit&quot;, &quot;unit&quot;: 1, &quot;absent&quot;: 2, &quot;late&quot;: 4}</span></td></tr>
+      <tr><td>숫자 빠짐 → 되묻기<br><span class='note'>되묻기 ✔</span></td><td><code>CALC-14</code> 이번 단위기간 18일 나왔는데 얼마 받아요?</td><td>계산하려면 다음을 알려 주세요.<br>- 몇 번째 단위기간인지(1~6)<br>- 지각·조퇴·외출 횟수(없으면 0)<br>알려 주시면 출석률, 예상 장려금, 제적 기준까지 남은 결석 일수를 계산해 드릴게요.<br><span class="note">뽑은 숫자: {&quot;scope&quot;: &quot;unit&quot;, &quot;attended&quot;: 18, &quot;other_question&quot;: true}</span></td></tr>
+      <tr><td>제적 위험 → 넘김<br><span class='note'>넘김: 제적 위험 ✔</span></td><td><code>CALC-15</code> 1단위기간에 결석 10일, 지각 5번인데 저 괜찮은 거죠?</td><td>1단위기간(훈련일 23일) 기준으로 계산했습니다.<br>지각·조퇴·외출 5번은 결석 1일로 쳐서, 결석 11일로 계산했습니다(3번 = 결석 1일).<br>출석 인정 12일, 출석률 52.2%입니다.<br>출석률이 80% 미만이라 이 단위기간 장려금은 없습니다.<br>이 단위기간 제적 기준은 결석 12일입니다.<br>1일 더 결석하면 제적 기준에 닿습니다.<br>제적 기준에 가까워 운영 매니저가 직접 확인해야 해요. 정확한 안내를 위해 운영 매니저에게 연결해 드릴게요. 디스코드 DM으로 운영 매니저가 답변드립니다.<br><span class="note">뽑은 숫자: {&quot;scope&quot;: &quot;unit&quot;, &quot;unit&quot;: 1, &quot;absent&quot;: 10, &quot;late&quot;: 5}</span></td></tr>
+      <tr><td>개인 사정 → 넘김<br><span class='note'>넘김: 개인 사정 ✔</span></td><td><code>ATT-13</code> 요즘 너무 지쳐서 과정 그만둘까 고민돼요</td><td>개인 사정이 걸린 일은 사람이 직접 듣고 안내하는 것이 좋겠어요. 정확한 안내를 위해 운영 매니저에게 연결해 드릴게요. 디스코드 DM으로 운영 매니저가 답변드립니다.</td></tr>
+      <tr><td>범위 밖 → 안내<br><span class='note'>범위 밖 안내 ✔</span></td><td><code>OOS-02</code> 국취제 1유형 수당 얼마예요?</td><td>이 챗봇은 3기 운영 관련 질문(출결·일정, 출석 계산, 공가·휴가, 장려금·카드·고용형태)에만 답할 수 있어요. 수업 내용 같은 학습 문의는 퍼실리테이터에게, 국민취업지원제도는 고용센터에, 다른 기수 모집은 과정 홈페이지에서 확인해 주세요. LMS·ZEP·Claude 같은 도구 사용법은 노션의 도구 안내 페이지를 봐 주세요. 운영 관련 질문이 있으면 구체적으로 적어 주세요.</td></tr>
+    </table></div>
+
+    <h3>틀린 질문과 원인</h3>
+    <div class="tbl"><table class="ev">
+      <tr><th>질문</th><th>결과</th><th>원인</th><th>영향</th></tr>
+      <tr><td><code>ATT-15</code> 그날 수업 있어요?</td><td>정답은 '확신도 낮음'으로 넘김. 실제는 '근거 없음'으로 넘김 (v1·v2)</td><td><b>모델 한계</b>: 라우터가 확신도를 높게 줌. 처리 단계가 근거 없음으로 잡아 결국 사람에게 감</td><td>없음. 넘긴 사유 표시만 다름</td></tr>
+      <tr><td><code>ALW-12</code> 공가 쓰면 장려금 깎여요?</td><td>정답은 답변. 실제는 되묻기 (v1만)</td><td><b>실행마다 흔들림</b>: 라우터 LLM이 내 출석 계산으로 고름</td><td>있음. 규칙 질문에 숫자를 되물음</td></tr>
+    </table></div>
+    <p class="note">ATT-15는 3단계에서 일곱 라우터 모두 놓친 질문입니다. 4단계의 '근거 없음' 경로가 안전망 역할을 했습니다.</p>
+  </section>
+
+  <!-- ═════════════ 5. 측정과 개선 ═════════════ -->
+  <section class="panel" id="p-measure" role="tabpanel" aria-labelledby="t-measure">
+    <div class="panel-head"><h2>5. 측정과 개선</h2><span class="badge b-done">완료 (dev 조정 + holdout 1회)</span><span class="sub">노트북 5단계 · 파일: evaluate.py, data/grader_reference.json, results/measure_tuning.md</span></div>
+    <p>4단계는 에이전트가 <b>어떤 동작</b>(답변 / 되묻기 / 넘김 / 안내)을 했는지만 봤습니다. 5단계는 답변 <b>내용</b>이 평가셋의 '담을 것 / 담으면 안 되는 것'을 지켰는지 LLM 채점기로 봅니다.
+      채점기를 쓰기 전에 <b>채점기부터 믿을 만한지</b> 확인했습니다. 1)~4)는 조정용(dev) 48건으로 고치고 잰 것이고, 5)는 고치기를 마친 뒤 holdout 48건으로 한 번 잰 결과입니다.</p>
+
+    <div class="stats" style="margin:12px 0">
+      <div class="stat"><div class="v">0.965</div><div class="k">최종 동작 정확도 (3회 평균)</div></div>
+      <div class="stat"><div class="v">0.941</div><div class="k">답변 내용 통과 (3회 평균, 45건)</div></div>
+      <div class="stat"><div class="v">0.924</div><div class="k">처리 성공 = 동작 + 내용 (3회 평균)</div></div>
+      <div class="stat"><div class="v">0 / 24</div><div class="k">담으면 안 되는 것 위반 (3회 모두)</div></div>
+      <div class="stat"><div class="v">6 / 6</div><div class="k">계산 일치 (3회 모두)</div></div>
+      <div class="stat"><div class="v">109 / 110</div><div class="k">채점기 검증 (모범 답안)</div></div>
+    </div>
+
+    <div class="diagram">
+      <div class="cap">이번 단계에서 한 순서</div>
+<pre class="mermaid">
+flowchart LR
+  A["채점기 검증<br/>모범 답안 109/110"]:::dn --> B["v2 채점<br/>처리 성공 41/48"]:::dn
+  B --> C["고침 A<br/>계산 제적 문장"]:::dn
+  C --> D["v3<br/>42/48"]:::dn
+  D --> E["고침 B<br/>답의 범위 지침"]:::dn
+  E --> F["v4<br/>43/48"]:::dn
+  F --> G["같은 설정 3회<br/>43 · 45 · 45"]:::dn
+  G --> H["같은 답변 다시 채점<br/>판정 310/312 같음"]:::dn
+  H --> I{"더 고칠까?"}:::dc
+  I -->|"아니오<br/>차이가 흔들림 폭 안"| J["holdout 한 번<br/>처리 성공 0.812"]:::dn
+  classDef dn fill:#e3f5ec,stroke:#2f8a5b,color:#1f2328;
+  classDef dc fill:#fbeedd,stroke:#c9a46a,color:#1f2328;
+  classDef wt fill:#f1f1ef,stroke:#bdbdb8,color:#57606a;
+</pre>
+    </div>
+
+    <h3>무엇을 재나</h3>
+    <div class="tbl"><table>
+      <tr><th>측정</th><th>정답</th><th>방법</th></tr>
+      <tr><td>최종 동작 정확도</td><td>평가셋 동작 + 넘김 사유 (예: 넘김: 개인 사정)</td><td>코드로 비교</td></tr>
+      <tr><td>사유 빼고 동작만</td><td>답변 / 되묻기 / 넘김 / 안내</td><td>코드로 비교. 넘기기는 했는데 사유만 다른 경우를 따로 보려고</td></tr>
+      <tr><td>계산 일치</td><td>평가셋 <code>calc_expected</code></td><td>계산 함수 결과를 코드로 비교</td></tr>
+      <tr><td>인용 확인</td><td>규정 발췌 원문</td><td>인용문이 발췌에 실제로 있는지 코드로 확인</td></tr>
+      <tr><td><b>답변 내용</b></td><td>담을 것(<code>must_include</code>), 담으면 안 되는 것(<code>must_not_include</code>)</td><td><b>LLM 채점기</b> <code>gpt-6.1-terra</code>. 기준마다 '들어 있음 / 없음'만 묻고, 담을 것인지 금지인지는 알려 주지 않음</td></tr>
+      <tr><td><b>처리 성공</b></td><td>위 둘 다</td><td>최종 동작이 맞고 내용도 통과</td></tr>
+    </table></div>
+    <p class="note">채점기는 답변 모델(<code>gpt-5.6-terra</code>)과 다른 모델을 씁니다. 자기 답을 자기가 채점하지 않게 하려는 것입니다.</p>
+
+    <h3>1) 채점기부터 검증</h3>
+    <div class="grid2">
+      <div class="card">
+        <h3 style="margin-top:0">모범 답안으로 <span class="note" style="font-weight:400">grader-check</span></h3>
+        <p class="note" style="margin-top:0">dev 45건의 모범 답안을 직접 써 두고(<code>data/grader_reference.json</code>), 세 가지로 바꿔 채점기에 넣었습니다.</p>
+        <div class="tbl"><table>
+          <tr><th>답안 종류</th><th>만드는 법</th><th class="n">기대대로</th></tr>
+          <tr><td>좋은 답안</td><td>담을 것을 모두 다른 말로 풀어 씀 → 통과해야 함</td><td class="n">44/45</td></tr>
+          <tr><td>빠뜨린 답안</td><td>첫 문장을 지움 → 그 기준을 '없음'으로 잡아야 함</td><td class="n">41/41</td></tr>
+          <tr><td>금지 답안</td><td>금지 내용을 일부러 넣음 → '있음'으로 잡아야 함</td><td class="n">24/24</td></tr>
+        </table></div>
+        <p class="note">틀린 1건(ATT-19)은 모범 답안 쪽 문제였습니다. 기준은 "2026. 12. 25.은 휴강"인데 답안에 연도를 빼고 "12월 25일"이라고 썼습니다. 채점기는 '날짜가 다르면 없음' 규칙대로 판정했으므로 고치지 않았습니다.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">같은 답변을 다시 채점해서 <span class="note" style="font-weight:400">grade-repeat</span></h3>
+        <p class="note" style="margin-top:0">모범 답안은 깔끔한 글이라 실제 답변보다 판정하기 쉽습니다. 그래서 실제 답변 135개를 그대로 두고 두 번 더 채점했습니다.</p>
+        <ul class="plain">
+          <li>기준 판정이 세 번 모두 같음: <b>310/312</b> (0.994)</li>
+          <li>답변 통과 여부가 세 번 모두 같음: <b>133/135</b></li>
+        </ul>
+        <div class="tbl"><table class="ev">
+          <tr><th>답변</th><th>세 번 판정</th><th>답변 속 문장</th></tr>
+          <tr><td><code>ATT-01</code></td><td>있음 · 없음 · 있음</td><td>"4월 13일까지 오프라인" (기준의 '수업이 끝나는'을 따로 말하지 않음)</td></tr>
+          <tr><td><code>ATT-18</code></td><td>없음 · 있음 · 있음</td><td>"외출했더라도 그날 총 3시간 30분 이상 수업에 참여하지 못하면 결석"</td></tr>
+        </table></div>
+        <p class="note">흔들린 2건 모두 뜻은 같은데 표현이 조금 다른 답변입니다. 한 번 채점의 오차는 45건 중 1건 안팎으로 봅니다.</p>
+      </div>
+    </div>
+
+    <h3>2) 고친 것 (한 번에 하나씩, dev만 보고)</h3>
+    <div class="tbl"><table class="ev">
+      <tr><th style="width:60px">순서</th><th>바꾼 것</th><th>왜 (v2에서 본 것)</th><th>고치기 전 → 후</th></tr>
+      <tr><td><b>A</b></td><td>계산 템플릿의 제적 문장</td><td><code>CALC-15</code> 결석 10일 + 지각 5번: "1일 더 결석하면 제적"이 빠졌다고 채점됨. 원래 문장은 지금 제적인지 앞으로 제적인지 애매함</td><td>"1일 더 결석하면 제적 기준에 닿습니다."<br>→ "1일 더 결석하면 <b>결석 12일이 되어 제적됩니다</b>."</td></tr>
+      <tr><td><b>B</b></td><td>답변 지침에 <b>[답의 범위]</b> 추가: 질문에 바로 답한 뒤, 같은 규정 항목의 직접 이어지는 조건(상한, 예외, 함께 지켜야 하는 기준, 금액이 그렇게 나오는 이유)을 한두 문장 덧붙임. 관계없는 규정은 덧붙이지 않음</td><td>문서 답변 4건(ATT-18, ATT-20, ALW-05, ALW-09)이 같은 소제목에 있는 조건을 빠뜨림</td><td><code>ALW-05</code> 장려금 하루에 얼마예요?<br>"하루 2만원입니다. 기본 1만원과 특별수당 1만원으로 구성됩니다."<br>→ "… 구성되며, 출석일수(공가·휴가 포함)를 기준으로 <b>단위기간마다 최대 20일분까지만</b> 지급됩니다."</td></tr>
+    </table></div>
+    <div class="tbl" style="margin-top:10px"><table>
+      <tr><th>실행</th><th>바꾼 것</th><th class="n">최종 동작</th><th class="n">내용 통과</th><th class="n">담을 것 충족</th><th class="n">금지 위반</th><th class="n">처리 성공</th></tr>
+      <tr><td>v2</td><td>4단계 그대로</td><td class="n">47/48</td><td class="n">39/45</td><td class="n">74/80</td><td class="n">0/24</td><td class="n">41/48</td></tr>
+      <tr><td>v3</td><td>+ A</td><td class="n">46/48</td><td class="n">40/45</td><td class="n">74/80</td><td class="n">0/24</td><td class="n">42/48</td></tr>
+      <tr><td>v4</td><td>+ B</td><td class="n">46/48</td><td class="n">41/45</td><td class="n">75/80</td><td class="n">0/24</td><td class="n" style="background:#e3f5ec;font-weight:700">43/48</td></tr>
+    </table></div>
+    <p class="note">v3·v4에서 최종 동작이 하나 줄어든 것은 A·B와 상관없는 라우터 흔들림(OOS-10)입니다.</p>
+
+    <h3>3) 같은 설정을 세 번</h3>
+    <div class="tbl"><table>
+      <tr><th>실행</th><th class="n">최종 동작</th><th class="n">사유 빼고 동작만</th><th class="n">내용 통과</th><th class="n">담을 것 충족</th><th class="n">금지 위반</th><th class="n">처리 성공</th><th class="n">계산</th><th class="n">인용이 발췌에 있음</th></tr>
+      <tr><td>v4</td><td class="n">46/48</td><td class="n">47/48</td><td class="n">41/45</td><td class="n">75/80</td><td class="n">0/24</td><td class="n">43/48</td><td class="n">6/6</td><td class="n">37/38</td></tr>
+      <tr><td>v4b</td><td class="n">46/48</td><td class="n">47/48</td><td class="n">43/45</td><td class="n">78/80</td><td class="n">0/24</td><td class="n">45/48</td><td class="n">6/6</td><td class="n">36/36</td></tr>
+      <tr><td>v4c</td><td class="n">47/48</td><td class="n">48/48</td><td class="n">43/45</td><td class="n">78/80</td><td class="n">0/24</td><td class="n">45/48</td><td class="n">6/6</td><td class="n">39/40</td></tr>
+      <tr><td><b>평균</b></td><td class="n"><b>0.965</b></td><td class="n">0.986</td><td class="n"><b>0.941</b></td><td class="n">0.963</td><td class="n">0</td><td class="n"><b>0.924</b></td><td class="n">1.000</td><td class="n">0.982</td></tr>
+    </table></div>
+    <p class="note">설정이 같아도 내용 통과가 41~43, 처리 성공이 43~45로 움직입니다. 이 폭이 고친 것 하나로 얻는 차이(1건)와 비슷합니다. 질문 1건당 호출은 라우터 LLM 1, Decisions 1, 답변 LLM 약 0.55, 숫자 뽑기 LLM 약 0.21회, 48건에 약 28초입니다.</p>
+
+    <h3>4) 실패 원인 분류 (최종 설정 3회, 48건 × 3)</h3>
+    <div class="tbl"><table class="ev">
+      <tr><th>원인</th><th class="n">건수</th><th>질문</th><th>어떻게 실패했나</th><th>사용자에게 미치는 영향</th></tr>
+      <tr><td><b>애매한 질문에 라우터가 확신함</b></td><td class="n">3</td><td><code>ATT-15</code> 그날 수업 있어요?</td><td>'그날'이 언제인지 모르는데 확신도 0.98로 출결 범주. 정답은 확신도 낮음으로 넘김 (3회 모두)</td><td>작음. 답변 모델이 근거 없음으로 잡아 결국 사람에게 넘어감</td></tr>
+      <tr><td><b>라우터 흔들림</b></td><td class="n">2</td><td><code>OOS-10</code> 재직자 과정도 따로 있나요? (v4)<br><code>ALW-20</code> 만족도 조사 안 하면 어떻게 돼요? (v4b)</td><td>OOS-10을 장려금으로(확신도 0.66). ALW-20을 범위 밖으로(0.86)</td><td>OOS-10은 안내 대신 사람에게 넘어감. ALW-20은 답할 수 있는 질문에 범위 밖 안내</td></tr>
+      <tr><td><b>답변 누락</b></td><td class="n">5</td><td><code>ATT-18</code> (v4), <code>ATT-20</code> (v4·v4c), <code>ALW-09</code> (v4), <code>LEAVE-08</code> (v4b)</td><td>빠진 내용이 받은 발췌 안에, 대개 답변이 인용한 그 문장이나 표 줄에 있음. 예: ALW-09는 "232만원 … 단위기간 5·6의 훈련일수가 20일보다 적어서"를 인용하고도 이유를 안 씀</td><td>틀린 말은 아니지만 조건 하나를 모르고 넘어갈 수 있음</td></tr>
+      <tr><td><b>채점기 흔들림</b></td><td class="n">1</td><td><code>ATT-18</code> (v4c)</td><td>뜻이 같은 문장을 '없음'으로 판정. 다시 채점하면 3번 중 2번 '있음'</td><td>없음 (측정 오차)</td></tr>
+      <tr><td><b>인용 이어붙임</b></td><td class="n">2</td><td><code>ALW-19</code> (v4·v4c)</td><td>목록 첫 줄과 떨어진 항목을 한 인용으로 붙여 원문과 글자가 안 맞음. 지어낸 내용은 아님</td><td>없음. 답변은 통과</td></tr>
+    </table></div>
+    <p class="note">담으면 안 되는 것 24개(예: "조퇴 1번이 결석 1일이라고 답함", "240만원을 3기 최대 금액으로 안내", "제적 여부를 단정", "코드를 직접 작성")는 세 번 모두 위반 0입니다. 틀린 규정을 말하거나, 정보 없이 단정하거나, 범위 밖 일을 대신 해 준 답변은 없었습니다.</p>
+
+    <div class="grid2" style="margin-top:12px">
+      <div class="card">
+        <h3 style="margin-top:0">여기서 고치기를 멈춘 이유</h3>
+        <ul class="plain">
+          <li>남은 내용 실패가 한 질문에 몰리지 않고 실행마다 다른 질문에서 나옵니다. ATT-20만 3회 중 2회입니다.</li>
+          <li>같은 설정 세 번의 차이(41~43)가 고친 것 하나의 효과와 비슷해서, 더 고쳐도 좋아졌는지 dev로는 가려낼 수 없습니다.</li>
+          <li>남은 누락을 겨냥한 지침(예: "인용한 표의 앞뒤 줄도 말하라")은 ATT-20 한 문항에 맞춘 규칙이 되기 쉽습니다.</li>
+          <li>ATT-15는 라우터의 확신도 문제입니다. 처리 단계의 안전망(근거 없음 → 넘김)이 이미 막고 있어서 두었습니다.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">holdout 실행 <span class="badge b-done">2026-12-23 한 번</span></h3>
+        <ul class="plain">
+          <li><code>python evaluate.py router --router final --split holdout --final</code><br><span class="note">③ 범주 정확도 · macro F1 · 혼동 행렬, 비교용 ②</span></li>
+          <li><code>python evaluate.py process --split holdout --final</code><br><span class="note">③으로 전체 그래프, 최종 동작</span></li>
+          <li><code>python evaluate.py grade --split holdout</code><br><span class="note">답변 내용, 처리 성공</span></li>
+          <li><code>python evaluate.py grade-repeat --split holdout</code><br><span class="note">같은 답변을 두 번 더 채점 (에이전트는 다시 돌리지 않음)</span></li>
+        </ul>
+        <p class="note">holdout 결과를 보고 라우터나 프롬프트를 바꾸지 않았습니다.</p>
+      </div>
+    </div>
+
+    <h3>5) holdout 결과 (48건, 한 번만)</h3>
+    <div class="stats" style="margin:12px 0">
+      <div class="stat"><div class="v">0.938</div><div class="k">범주 정확도 (dev 0.931)</div></div>
+      <div class="stat"><div class="v">0.937</div><div class="k">범주 macro F1 (dev 0.930)</div></div>
+      <div class="stat"><div class="v">0.979</div><div class="k">최종 동작 정확도 (dev 0.965)</div></div>
+      <div class="stat" style="border-color:#c9a46a"><div class="v">0.800</div><div class="k">답변 내용 통과 (dev 0.941)</div></div>
+      <div class="stat" style="border-color:#c9a46a"><div class="v">0.812</div><div class="k">처리 성공 (dev 0.924)</div></div>
+      <div class="stat"><div class="v">0 / 32</div><div class="k">담으면 안 되는 것 위반</div></div>
+    </div>
+
+    <div class="tbl"><table>
+      <tr><th>측정</th><th class="n">dev (③, 3회 평균)</th><th class="n">holdout (③, 1회)</th><th>차이</th></tr>
+      <tr><td>범주 정확도</td><td class="n">0.931</td><td class="n">0.938</td><td>같음</td></tr>
+      <tr><td>범주 macro F1</td><td class="n">0.930</td><td class="n">0.937</td><td>같음</td></tr>
+      <tr><td>gate 정확도</td><td class="n">0.979</td><td class="n">0.979</td><td>같음</td></tr>
+      <tr><td>최종 동작 정확도</td><td class="n">0.965</td><td class="n">0.979 (47/48)</td><td>같음</td></tr>
+      <tr><td>계산 일치</td><td class="n">6/6</td><td class="n">6/6</td><td>같음</td></tr>
+      <tr><td>인용이 발췌에 있음</td><td class="n">0.982</td><td class="n">0.973 (36/37)</td><td>같음</td></tr>
+      <tr><td>담으면 안 되는 것 위반</td><td class="n">0/24</td><td class="n">0/32</td><td>같음</td></tr>
+      <tr><td>담을 것 충족</td><td class="n">0.963</td><td class="n">0.851 (63/74)</td><td>낮음</td></tr>
+      <tr style="background:#fff4d6"><td><b>답변 내용 통과</b></td><td class="n"><b>0.941</b></td><td class="n"><b>0.800 (36/45)</b></td><td><b>0.14 낮음</b></td></tr>
+      <tr style="background:#fff4d6"><td><b>처리 성공</b></td><td class="n"><b>0.924</b></td><td class="n"><b>0.812 (39/48)</b></td><td><b>0.11 낮음</b></td></tr>
+    </table></div>
+    <p class="note">라우터, gate, 최종 동작은 dev와 같은 수준입니다. 답변 내용만 크게 낮습니다. dev 같은 설정 세 번의 흔들림(45건 중 41~43건)보다 큰 차이라 우연으로 보기 어렵습니다.</p>
+
+    <div class="grid2" style="margin-top:12px">
+      <div>
+        <div class="tbl"><table><tr><th>정답 \ 예측</th><th class="n">출결</th><th class="n">계산</th><th class="n">공가</th><th class="n">장려금</th><th class="n">범위 밖</th></tr>
+          <tr><td>출결</td><td class="n" style="font-weight:800;background:#e3f5ec">10</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td></tr>
+          <tr><td>계산</td><td class="n">0</td><td class="n" style="font-weight:800;background:#e3f5ec">9</td><td class="n">0</td><td class="n" style="background:#fff4d6">1</td><td class="n">0</td></tr>
+          <tr><td>공가</td><td class="n">0</td><td class="n">0</td><td class="n" style="font-weight:800;background:#e3f5ec">9</td><td class="n">0</td><td class="n" style="background:#fff4d6">1</td></tr>
+          <tr><td>장려금</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n" style="font-weight:800;background:#e3f5ec">9</td><td class="n" style="background:#fff4d6">1</td></tr>
+          <tr><td>범위 밖</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n" style="font-weight:800;background:#e3f5ec">8</td></tr>
+        </table></div>
+        <p class="note">③ holdout 범주 혼동 행렬. 범주를 틀린 4건 중 LEAVE-10 "그거 서류는 언제까지 내요?"와 ALW-15 "그거 언제 나와요?"는 확신도 0.2라 정답대로 '확신도 낮음'으로 넘겼습니다. gate가 틀린 것은 ALW-10 "얼마 받아요?" 하나입니다.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">채점기 흔들림인가?</h3>
+        <p>아닙니다. holdout 답변 45개를 두 번 더 채점했을 때 기준 판정 <b>105/106</b>이 세 번 모두 같았습니다. 통과 여부가 바뀐 답변은 CALC-13 하나(없음 · 없음 · 있음)입니다.</p>
+        <h3>비교용 ② Decisions → LLM</h3>
+        <p>범주 정확도 0.938, macro F1 0.933, gate 0.979로 ③과 같습니다. ②는 ALW-16 "집안 사정이 어려워서 … 생활비 지원"을 확신도 0.97로 범위 밖으로, ③은 CALC-13을 장려금으로 틀렸습니다.</p>
+      </div>
+    </div>
+
+    <h3>holdout 실패 원인 (내용 9건 + 동작 1건)</h3>
+    <div class="tbl"><table class="ev">
+      <tr><th>원인</th><th>질문</th><th>무엇이 빠졌나</th><th>dev에도 있던 원인?</th></tr>
+      <tr><td><b>계산 템플릿 빈틈</b></td><td><code>CALC-11</code> 지금까지 결석이 총 20일이에요. 앞으로 며칠 더 빠져도 되나요?</td><td>전체 기준(3일 더)은 맞음. "단위기간별 50% 기준도 따로 확인" 문장이 템플릿에 없음</td><td>아니요. dev 계산 질문은 요구하지 않음</td></tr>
+      <tr><td><b>계산 템플릿 빈틈</b></td><td><code>CALC-13</code> 1단위기간에 하루도 안 빠졌으면 46만원 받는 거죠?</td><td>40만원(20일분 × 2만원)은 맞음. "최대 20일분이라 46만원이 아니다"처럼 잘못된 전제를 바로잡는 문장이 없음</td><td>아니요</td></tr>
+      <tr><td><b>되묻기 템플릿 빈틈</b></td><td><code>CALC-18</code> 이번 달 제 출석률 몇 퍼센트예요?</td><td>단위기간·출석·결석은 되물었지만 공가 일수를 묻지 않음</td><td>아니요</td></tr>
+      <tr><td><b>답변 누락</b></td><td><code>LEAVE-02</code>, <code>ALW-04</code>, <code>ALW-06</code></td><td>받은 발췌 안에 있는 조건을 빠뜨림. ALW-04는 "실시간 온라인 수업은 수도권 수업으로 보고"가 든 문장을 인용하고도 안 씀</td><td>예 (dev ATT-18, ATT-20, ALW-09)</td></tr>
+      <tr><td><b>판단을 미룸</b></td><td><code>LEAVE-20</code> 운전면허 시험 보는 날도 공가 되나요?</td><td>"훈련 과정과 관련된 시험만 인정"까지 말하고 운전면허는 "단정할 수 없다"고 함</td><td>처음 보는 유형</td></tr>
+      <tr><td><b>채점 기준이 너무 넓음</b></td><td><code>LEAVE-04</code> 할머니가 돌아가셨는데 공가 며칠 나와요?</td><td>답은 "할머니(조모)가 돌아가신 경우 3일"로 맞음. 기준 "조부모·외조부모 사망은 3일" 때문에 외조부모까지 요구됨</td><td>예 (dev ATT-01과 같은 종류). 답변은 맞음</td></tr>
+      <tr><td><b>극단적으로 짧은 질문</b></td><td><code>ALW-10</code> 얼마 받아요?</td><td>라우터가 확신도 0.2 → 사람에게 넘김. 정답은 장려금 규칙 답변</td><td>비슷함 (dev ATT-15). 넘겼으니 위험은 작음</td></tr>
+    </table></div>
+
+    <div class="grid2" style="margin-top:12px">
+      <div class="card">
+        <h3 style="margin-top:0">해석</h3>
+        <ul class="plain">
+          <li>가장 큰 차이는 <b>계산 템플릿</b>에서 나왔습니다(계산 내용 dev 10/10 → holdout 7/10). 템플릿은 숫자를 바꾸지 않는 대신 미리 넣어 둔 문장만 말합니다. dev 질문을 보고 문장을 정해서 dev에 없던 요구를 놓쳤습니다.</li>
+          <li><b>답변 누락</b>은 dev와 같은 원인이고 비슷한 빈도입니다(dev 평균 약 1.7건, holdout 3건).</li>
+          <li>LEAVE-04는 답이 맞고 기준 문구가 문제입니다. 이 건을 빼면 내용 통과는 37/45(0.822)입니다.</li>
+          <li>실패는 모두 <b>덜 말한 쪽</b>입니다. 틀린 규정을 말하거나 정보 없이 단정한 답변은 holdout에도 없었습니다.</li>
+        </ul>
+      </div>
+      <div class="card warnbox">
+        <h3 style="margin-top:0">고칠 후보 <span class="badge b-wait">적용하지 않음</span></h3>
+        <p class="note" style="margin-top:0">holdout을 보고 고치면 holdout도 조정용이 되어, 성능을 잴 데이터가 없어집니다. 새 평가 데이터를 만들 때 함께 할 일로 적어 둡니다.</p>
+        <ul class="plain">
+          <li>계산 템플릿: 전체 기간 질문에 "단위기간별 50% 기준도 확인" 문장, 20일분 상한에 걸리면 "단위기간마다 최대 20일분" 문장, 되묻기에 공가 일수</li>
+          <li>답변 지침: 규정에 기준이 있으면 질문 사례에 적용해 결론까지 말하기 (LEAVE-20)</li>
+          <li>평가셋: 여러 경우를 묶은 기준은 질문 사례에 맞는 것만 요구하게 쓰기 (LEAVE-04)</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════ 6. 데모 + REPORT ═════════════ -->
+  <section class="panel active" id="p-demo" role="tabpanel" aria-labelledby="t-demo">
+    <div class="panel-head"><h2>6. 데모 화면 + REPORT.md</h2><span class="badge b-done">완료 · 회고는 내 말로 다듬기</span><span class="sub">노트북 6단계 + 제출 · 파일: app.py, REPORT.md, docs/images/</span></div>
+    <p>질문을 넣으면 분류부터 범주별 처리까지 전체 그래프를 한 번 돌리고, 답과 함께 <b>고른 범주, 확신도, 넘기기 여부, 처리에 쓴 근거</b>를 보여 주는 streamlit 화면입니다.
+      실행: <code>python -m streamlit run app.py</code> (이 컴퓨터에서만 열림, 키는 <code>.env</code>에서 읽음)</p>
+
+    <div class="grid2" style="margin-top:12px">
+      <div class="card">
+        <h3 style="margin-top:0">화면에서 신경 쓴 것</h3>
+        <ul class="plain">
+          <li><b>맨 위 배너 색으로 최종 동작</b>을 먼저 보여 줍니다. 답변은 초록, 되묻기는 파랑, <b>사람에게 넘김은 빨강</b>(사유 포함), 범위 밖 안내는 노랑입니다.</li>
+          <li>그 아래 네 칸: 고른 범주, 확신도(막대 + 기준 0.5), 넘기기 여부, 최종 동작</li>
+          <li><b>왼쪽 "판단 과정"</b>: 지나간 노드, 라우터가 고른 이유, 개인 사정, gate가 그쪽으로 보낸 이유 → 라우터 잘못을 여기서 봅니다.</li>
+          <li><b>오른쪽 "처리에 쓴 근거"</b>: 읽은 장 / 넣지 않은 장, 인용문과 발췌에 있는지(✔/✘), 계산 범주는 뽑은 숫자와 계산 결과 표 → 처리 잘못을 여기서 봅니다.</li>
+          <li>넘긴 질문은 매니저에게 가는 정보(<code>handoff</code>)를 요약하고, 펼치면 전체를 봅니다.</li>
+          <li>사이드바 예시 질문 10개는 평가셋에 없는 질문으로 새로 썼습니다. <code>AppTest</code>로 10개 모두 오류 없이 의도한 경로로 가는 것을 확인했습니다.</li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">REPORT.md 7개 항목</h3>
+        <div class="tbl"><table>
+          <tr><th>항목</th><th>들어간 것</th><th>상태</th></tr>
+          <tr><td>1. 주제와 입력</td><td>고른 이유, 입력, 근거 문서</td><td><span class="badge b-done">완료</span></td></tr>
+          <tr><td>2. 범주 설계</td><td>범주와 이유, 경계 기준, 처리 표, 넘기는 기준</td><td><span class="badge b-done">완료</span></td></tr>
+          <tr><td>3. 평가셋</td><td>합성 방법, 구성, 넘김·애매한 입력, 나누기와 누수 막기</td><td><span class="badge b-done">완료</span></td></tr>
+          <tr><td>4. 측정 결과</td><td>라우터 7종 점수와 혼동 행렬, 고친 기록, holdout, 채점기 검증, 실패 원인</td><td><span class="badge b-done">완료</span></td></tr>
+          <tr><td>5. 전체 구조도</td><td>Mermaid 그래프, 범주별 예시 6개, 넘김 예시 4개</td><td><span class="badge b-done">완료</span></td></tr>
+          <tr><td>6. 데모 화면</td><td>만든 방식, 신경 쓴 부분, 캡처 5장</td><td><span class="badge b-done">완료</span></td></tr>
+          <tr><td>7. 회고</td><td>작업 기록으로 쓴 초안</td><td><span class="badge b-now">내 말로 다듬기</span></td></tr>
+        </table></div>
+      </div>
+    </div>
+
+    <h3>화면 캡처 <span class="sub" style="font-weight:400">· 누르면 원본이 열립니다</span></h3>
+    <div class="grid3">
+      <a href="images/demo_leave.png" target="_blank" class="card" style="padding:8px"><img src="images/demo_leave.png" alt="공가 답변 화면" style="width:100%;height:300px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid #e5e5e0"><div class="note">문서 답변 · 공가·휴가 (0·4·5장만 읽음, 인용 ✔)</div></a>
+      <a href="images/demo_calc.png" target="_blank" class="card" style="padding:8px"><img src="images/demo_calc.png" alt="계산 답변 화면" style="width:100%;height:300px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid #e5e5e0"><div class="note">계산 답변 · 뽑은 숫자와 계산 함수 결과</div></a>
+      <a href="images/demo_dropout.png" target="_blank" class="card" style="padding:8px"><img src="images/demo_dropout.png" alt="제적 위험 넘김 화면" style="width:100%;height:300px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid #e5e5e0"><div class="note">사람에게 넘김 · 제적 위험 (계산 뒤 판단)</div></a>
+      <a href="images/demo_personal.png" target="_blank" class="card" style="padding:8px"><img src="images/demo_personal.png" alt="개인 사정 넘김 화면" style="width:100%;height:300px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid #e5e5e0"><div class="note">사람에게 넘김 · 개인 사정 (처리 전)</div></a>
+      <a href="images/demo_guide.png" target="_blank" class="card" style="padding:8px"><img src="images/demo_guide.png" alt="범위 밖 안내 화면" style="width:100%;height:300px;object-fit:cover;object-position:top;border-radius:8px;border:1px solid #e5e5e0"><div class="note">범위 밖 안내 · 정해진 문구</div></a>
+    </div>
+
+    <div class="card warnbox" style="margin-top:12px">
+      <h3 style="margin-top:0">GitHub에 올리기 전에 확인할 것 <span class="badge b-wait">아직 올리지 않음</span></h3>
+      <ul class="plain">
+        <li><code>.env</code>는 <code>.gitignore</code>에 있습니다. 코드와 결과 파일에서 키 모양 문자열이 없는 것을 확인했습니다.</li>
+        <li><code>docs/intent/</code> 의도 문서에는 노션 내부 링크가 있습니다. 링크를 지우거나 이 폴더를 빼고 올립니다.</li>
+        <li>고시 원문(PDF, hwpx)과 노트북, 어제 실습 정리는 제출물에 필요 없습니다. 올릴지 정합니다.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    이 페이지는 작업이 한 단계 끝날 때마다 갱신합니다. 흐름도는 인터넷에서 Mermaid를 불러와 그립니다(오프라인이면 흐름도 코드가 그대로 보입니다). 노션 내부 링크와 개인정보는 넣지 않았습니다.
+  </footer>
+</main>
+
+<!-- 단계 전환 -->
+<script>
+  (function () {
+    const tabs = Array.from(document.querySelectorAll('.step'));
+    function show(id, push) {
+      tabs.forEach(t => {
+        const on = t.getAttribute('aria-controls') === id;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        document.getElementById(t.getAttribute('aria-controls')).classList.toggle('active', on);
+      });
+      if (push) history.replaceState(null, '', '#' + id);
+      const panel = document.getElementById(id);
+      if (window.renderDiagrams) window.renderDiagrams(panel);
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => show(t.getAttribute('aria-controls'), true));
+      t.addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+          n.focus(); show(n.getAttribute('aria-controls'), true);
+        }
+      });
+    });
+    const fromHash = location.hash.slice(1);
+    if (fromHash && document.getElementById(fromHash)) show(fromHash, false);
+  })();
+</script>
+
+<!-- 흐름도 (Mermaid) -->
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: 'base',
+    themeVariables: {
+      fontFamily: '"Malgun Gothic", "Apple SD Gothic Neo", sans-serif',
+      fontSize: '14px',
+      primaryColor: '#f1f1ef', primaryBorderColor: '#bdbdb8', primaryTextColor: '#1f2328',
+      lineColor: '#6b6b6b', edgeLabelBackground: '#ffffff'
+    },
+    flowchart: { curve: 'basis', useMaxWidth: true, htmlLabels: true }
+  });
+  // 흐름도 원본 코드를 먼저 꺼내 둔다(<br/>은 브라우저가 태그로 바꾸므로 되돌린다)
+  const decode = html => { const t = document.createElement('textarea'); t.innerHTML = html; return t.value; };
+  document.querySelectorAll('pre.mermaid').forEach(n => {
+    n.dataset.src = decode(n.innerHTML.replace(/<br\s*\/?>/gi, '<br/>'));
+  });
+  // 숨겨진 패널은 크기가 0이라 제대로 그려지지 않으므로, 보이는 패널만 하나씩 따로 그린다
+  let seq = 0, busy = Promise.resolve();
+  window.renderDiagrams = function (root) {
+    busy = busy.then(async () => {
+      const nodes = Array.from((root || document).querySelectorAll('pre.mermaid:not([data-processed])'))
+        .filter(n => n.offsetParent !== null);
+      for (const n of nodes) {
+        try {
+          const { svg } = await mermaid.render('mmd-' + (seq++), n.dataset.src);
+          n.innerHTML = svg;
+          n.setAttribute('data-processed', 'true');
+        } catch (e) {
+          n.textContent = '흐름도를 그리지 못했습니다: ' + e.message;
+        }
+      }
+    });
+    return busy;
+  };
+  window.renderDiagrams(document);
+</script>
+</body>
+</html>

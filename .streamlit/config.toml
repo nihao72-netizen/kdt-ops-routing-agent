@@ -1,0 +1,9 @@
+# 데모는 API 키를 쓰므로 이 컴퓨터에서만 접속되게 한다.
+[server]
+address = "localhost"
+
+[client]
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false

@@ -1,0 +1,23 @@
+# API 키
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# 파이썬
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# 작업 메모: 노션 내부 링크가 들어 있어 올리지 않는다
+docs/intent/
+
+# 과제 노트북과 수업 정리본: 강의 자료라 올리지 않는다
+*.ipynb
+docs/어제실습_정리_라우팅과평가.md
+
+# 고시 원문(PDF, hwpx): data/manual.md에 다시 정리해 두었으므로 올리지 않는다
+*.pdf
+*.hwpx
+docs/sources/

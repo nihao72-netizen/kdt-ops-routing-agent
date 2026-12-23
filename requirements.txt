@@ -1,0 +1,7 @@
+openai>=3.74
+langgraph>=1.3
+pydantic>=2.12
+python-dotenv>=1.2
+pandas>=2.2
+scikit-learn>=1.6
+streamlit>=1.45

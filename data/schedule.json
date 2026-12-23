@@ -1,0 +1,58 @@
+{
+  "_설명": "출석 계산 도구가 쓰는 3기 기준값. 근거: 노션 교육 일정 캘린더·훈련 정보·훈련 장려금 지급/확인, 국민내일배움카드 운영규정(고용노동부고시 제2026-39호) 제34~36조·제49조·제49조의2·별표 3. 2026-12-23 확인.",
+  "course": {
+    "name": "AI 에이전트 서비스 개발자 과정 3기",
+    "start": "2026-10-21",
+    "end": "2027-04-13",
+    "hours_per_day": 7,
+    "total_days": 120,
+    "online": {"start": "2026-10-21", "end": "2027-01-04", "days": 52},
+    "offline": {"start": "2027-01-05", "end": "2027-04-13", "days": 68}
+  },
+  "holidays": ["2026-12-25", "2027-01-01", "2027-02-08", "2027-02-09", "2027-03-01"],
+  "units": [
+    {"no": 1, "start": "2026-10-21", "end": "2026-11-20", "days": 23},
+    {"no": 2, "start": "2026-11-21", "end": "2026-12-20", "days": 20},
+    {"no": 3, "start": "2026-12-21", "end": "2027-01-20", "days": 21},
+    {"no": 4, "start": "2027-01-21", "end": "2027-02-20", "days": 20},
+    {"no": 5, "start": "2027-02-21", "end": "2027-03-20", "days": 19},
+    {"no": 6, "start": "2027-03-21", "end": "2027-04-13", "days": 17}
+  ],
+  "rules": {
+    "_설명": "노션과 고시가 다르면 노션을 따른다(사용자 결정). 노션을 따른 값은 _노션우선 에 적었다.",
+    "late_early_out_per_absence": 3,
+    "attendance_rate_min_for_allowance": 80.0,
+    "completion_rate_min": 80.0,
+    "unit_dropout_absence_ratio": 0.5,
+    "unit_dropout_comparison": ">=",
+    "total_dropout_absence_ratio": 0.2,
+    "total_dropout_comparison": ">=",
+    "allowance_per_day": 10000,
+    "special_allowance_per_day": 10000,
+    "max_paid_days_per_unit": 20,
+    "sick_leave_per_unit": 2,
+    "sick_leave_max_days": 11,
+    "vacation_per_unit": 1,
+    "vacation_days_total": 6,
+    "rounding": "half_up",
+    "dropout_risk_remaining_days": 2,
+    "_제적위험": "제적 기준까지 남은 결석 일수(기준 일수 - 현재 결석)가 이 값 이하이면 '제적 위험'으로 보고 매니저에게 넘긴다. 이미 기준에 닿았으면 '제적 해당'. 프로젝트에서 정한 값(규정에 없음).",
+    "_노션우선": {
+      "total_dropout_comparison": "노션 출결·제적 가이드는 '20% 이상 결석'이면 제적(120일 기준 24일). 고시 제35조는 '20% 초과'(25일).",
+      "sick_leave_max_days": "노션 공가 리스트는 '단위기간 내 2일, 최대 11일'. 고시 별표 3은 전체의 10%(12일)."
+    }
+  },
+  "times": {
+    "_설명": "노션 출결 공지 기준 시각",
+    "check_in_on_time_until": "10:10",
+    "late_from": "10:11",
+    "check_out_from": "17:50",
+    "check_out_until": "18:10",
+    "early_leave_range": ["14:30", "17:49"],
+    "absent_if_leave_before": "14:30",
+    "absent_if_enter_after": "14:30",
+    "out_return_by": "17:40",
+    "away_minutes_requires_out": 20,
+    "min_hours_for_attendance": 3.5
+  }
+}

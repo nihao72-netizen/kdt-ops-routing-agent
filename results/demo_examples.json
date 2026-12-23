@@ -1,0 +1,336 @@
+[
+ {
+  "label": "출결·일정",
+  "question": "자리를 잠깐 비웠다가 30분 뒤에 돌아오면 문제가 되나요?",
+  "route": "ATTENDANCE",
+  "confidence": 0.98,
+  "reason": "수업 중 잠시 자리를 비우는 외출·이탈이 출결상 문제가 되는지 묻는 과정 운영 규칙 질문이다.",
+  "personal": false,
+  "action": "HANDLE",
+  "final_action": "ANSWER",
+  "escalate_reason": null,
+  "message": "30분 자리를 비우는 경우에는 반드시 외출 처리하셔야 합니다. 운영진에게 먼저 알린 뒤 QR로 [외출]을 누르고, 돌아오면 [복귀]를 눌러 주세요. 외출 시간을 포함해 그날 수업 참여 시간이 3시간 30분 미만이면 결석 처리됩니다.",
+  "chapters": [
+   "0",
+   "1",
+   "2",
+   "3"
+  ],
+  "has_evidence": true,
+  "citations": [
+   {
+    "section": "2. 출석 체크와 지각·조퇴·외출 > 외출",
+    "quote": "수업 중 자리를 비워야 하면 운영진(퍼실리테이터나 운영매니저)에게 먼저 알리고 QR을 받아 [외출]을 누른다. 돌아오면 [복귀]를 누른다.",
+    "found": true
+   },
+   {
+    "section": "2. 출석 체크와 지각·조퇴·외출 > 외출",
+    "quote": "입실 후 20분 넘게 자리를 비우면 반드시 외출로 처리해야 한다. 외출 처리 없이 20분 이상 비우면 무단 외출로 보고 부정 훈련이 될 수 있다.",
+    "found": true
+   },
+   {
+    "section": "2. 출석 체크와 지각·조퇴·외출 > 외출",
+    "quote": "외출하더라도 그날 3시간 30분 이상은 수업에 참여해야 한다. 못 채우면 결석이다.",
+    "found": true
+   }
+  ],
+  "calc_input": null,
+  "missing": null,
+  "calc_result": null,
+  "calls": [
+   "llm",
+   "decisions",
+   "answer_llm"
+  ]
+ },
+ {
+  "label": "공가·휴가",
+  "question": "입사 면접 보러 가는 날도 공가 되나요? 어떤 서류를 내야 해요?",
+  "route": "LEAVE",
+  "confidence": 0.99,
+  "reason": "입사 면접 참석이 출석으로 인정되는 공가 사유인지와 필요한 증빙 서류를 묻고 있다.",
+  "personal": false,
+  "action": "HANDLE",
+  "final_action": "ANSWER",
+  "escalate_reason": null,
+  "message": "네, 입사 면접일은 공가로 인정받을 수 있으며 필요한 일수만큼 인정됩니다. 면접확인서와 채용공고 캡처를 제출해 주세요.",
+  "chapters": [
+   "0",
+   "4",
+   "5"
+  ],
+  "has_evidence": true,
+  "citations": [
+   {
+    "section": "4. 공가(출석인정) > 사유별 인정 일수와 증빙",
+    "quote": "| 입사시험(필기·면접) | 필요한 일수 | 면접확인서 + 채용공고 캡처 | |",
+    "found": true
+   }
+  ],
+  "calc_input": null,
+  "missing": null,
+  "calc_result": null,
+  "calls": [
+   "llm",
+   "decisions",
+   "answer_llm"
+  ]
+ },
+ {
+  "label": "장려금",
+  "question": "장려금 신청하고 나서 실제로 통장에 들어오기까지 얼마나 걸려요?",
+  "route": "ALLOWANCE",
+  "confidence": 0.99,
+  "reason": "장려금 신청 후 실제 지급까지 걸리는 기간을 묻는 질문이다.",
+  "personal": false,
+  "action": "HANDLE",
+  "final_action": "ANSWER",
+  "escalate_reason": null,
+  "message": "장려금 신청 후 실제 통장에 들어오기까지는 고용센터 처리에 따라 2~4주 걸립니다. 장려금은 훈련생 본인 계좌로 직접 입금됩니다.",
+  "chapters": [
+   "0",
+   "6",
+   "7",
+   "8",
+   "9"
+  ],
+  "has_evidence": true,
+  "citations": [
+   {
+    "section": "6. 훈련장려금과 특별수당 > 지급 절차",
+    "quote": "신청한 뒤 실제로 받기까지는 고용센터 처리에 따라 **2~4주** 걸린다. 장려금은 훈련생 본인 계좌로 직접 들어온다. [고시 제53조]",
+    "found": true
+   }
+  ],
+  "calc_input": null,
+  "missing": null,
+  "calc_result": null,
+  "calls": [
+   "llm",
+   "decisions",
+   "answer_llm"
+  ]
+ },
+ {
+  "label": "내 출석 계산",
+  "question": "3단위기간에 결석 2일이랑 조퇴 4번 했어요. 장려금 얼마 나와요?",
+  "route": "CALC",
+  "confidence": 0.99,
+  "reason": "본인의 결석·조퇴 횟수를 바탕으로 장려금 지급 결과를 계산해 달라는 질문이다.",
+  "personal": false,
+  "action": "HANDLE",
+  "final_action": "ANSWER",
+  "escalate_reason": null,
+  "message": "3단위기간(훈련일 21일) 기준으로 계산했습니다.\n지각·조퇴·외출 4번은 결석 1일로 쳐서, 결석 3일로 계산했습니다(3번 = 결석 1일).\n출석 인정 18일, 출석률 85.7%입니다.\n예상 장려금은 36만원(18일분 × 하루 2만원)입니다.\n이 단위기간 제적 기준은 결석 11일입니다.\n앞으로 7일까지는 더 결석해도 제적되지 않습니다.\n실제 금액은 기관이 보내는 개별 문자로 확인해 주세요.",
+  "chapters": null,
+  "has_evidence": null,
+  "citations": null,
+  "calc_input": {
+   "scope": "unit",
+   "unit": 3,
+   "attended": null,
+   "recognized": null,
+   "absent": 2,
+   "late": 4,
+   "total_absent": null,
+   "other_question": false
+  },
+  "missing": [],
+  "calc_result": {
+   "scope": "unit",
+   "unit": 3,
+   "days": 21,
+   "late": 4,
+   "late_as_absence": 1,
+   "absences": 3,
+   "credited": 18,
+   "rate": 85.7,
+   "paid_days": 18,
+   "allowance": 360000,
+   "unit_threshold": 11,
+   "remaining": 8,
+   "safe_more": 7,
+   "dropout": "safe"
+  },
+  "calls": [
+   "llm",
+   "decisions",
+   "extract_llm"
+  ]
+ },
+ {
+  "label": "계산 · 숫자 빠짐",
+  "question": "결석 3일 했는데 장려금 나와요?",
+  "route": "CALC",
+  "confidence": 0.98,
+  "reason": "자신의 결석 3일을 기준으로 장려금 지급 여부라는 개인 결과를 계산해 달라는 질문이다.",
+  "personal": false,
+  "action": "HANDLE",
+  "final_action": "ASK",
+  "escalate_reason": null,
+  "message": "계산하려면 다음을 알려 주세요.\n- 몇 번째 단위기간인지(1~6)\n- 지각·조퇴·외출 횟수(없으면 0)\n알려 주시면 출석률, 예상 장려금, 제적 기준까지 남은 결석 일수를 계산해 드릴게요.",
+  "chapters": null,
+  "has_evidence": null,
+  "citations": null,
+  "calc_input": {
+   "scope": "unit",
+   "unit": null,
+   "attended": null,
+   "recognized": null,
+   "absent": 3,
+   "late": null,
+   "total_absent": null,
+   "other_question": false
+  },
+  "missing": [
+   "몇 번째 단위기간인지(1~6)"
+  ],
+  "calc_result": null,
+  "calls": [
+   "llm",
+   "decisions",
+   "extract_llm"
+  ]
+ },
+ {
+  "label": "계산 · 제적 위험",
+  "question": "2단위기간에 결석 8일, 지각 3번이에요. 저 제적되나요?",
+  "route": "CALC",
+  "confidence": 0.99,
+  "reason": "자신의 결석·지각 횟수를 바탕으로 제적 여부라는 개인 결과를 계산해 달라는 질문이다.",
+  "personal": false,
+  "action": "HANDLE",
+  "final_action": "ESCALATE",
+  "escalate_reason": "DROPOUT_RISK",
+  "message": "2단위기간(훈련일 20일) 기준으로 계산했습니다.\n지각·조퇴·외출 3번은 결석 1일로 쳐서, 결석 9일로 계산했습니다(3번 = 결석 1일).\n출석 인정 11일, 출석률 55.0%입니다.\n출석률이 80% 미만이라 이 단위기간 장려금은 없습니다.\n이 단위기간 제적 기준은 결석 10일입니다.\n1일 더 결석하면 결석 10일이 되어 제적됩니다.\n제적 기준에 가까워 운영 매니저가 직접 확인해야 해요. 정확한 안내를 위해 운영 매니저에게 연결해 드릴게요. 디스코드 DM으로 운영 매니저가 답변드립니다.",
+  "chapters": null,
+  "has_evidence": null,
+  "citations": null,
+  "calc_input": {
+   "scope": "unit",
+   "unit": 2,
+   "attended": null,
+   "recognized": null,
+   "absent": 8,
+   "late": 3,
+   "total_absent": null,
+   "other_question": false
+  },
+  "missing": [],
+  "calc_result": {
+   "scope": "unit",
+   "unit": 2,
+   "days": 20,
+   "late": 3,
+   "late_as_absence": 1,
+   "absences": 9,
+   "credited": 11,
+   "rate": 55.0,
+   "paid_days": 0,
+   "allowance": 0,
+   "unit_threshold": 10,
+   "remaining": 1,
+   "safe_more": 0,
+   "dropout": "risk"
+  },
+  "calls": [
+   "llm",
+   "decisions",
+   "extract_llm"
+  ]
+ },
+ {
+  "label": "넘김 · 개인 사정",
+  "question": "가족 일로 다음 주부터 2주 정도 못 나올 것 같아요. 어떻게 해야 하나요?",
+  "route": "LEAVE",
+  "confidence": 0.96,
+  "reason": "가족 사정으로 장기간 수업에 참석하기 어려운 상황에 대한 상담과 대응 방법을 묻고 있어 개인적인 판단이 필요한 질문이다.",
+  "personal": true,
+  "action": "ESCALATE",
+  "final_action": "ESCALATE",
+  "escalate_reason": "PERSONAL",
+  "message": "개인 사정이 걸린 일은 사람이 직접 듣고 안내하는 것이 좋겠어요. 정확한 안내를 위해 운영 매니저에게 연결해 드릴게요. 디스코드 DM으로 운영 매니저가 답변드립니다.",
+  "chapters": null,
+  "has_evidence": null,
+  "citations": null,
+  "calc_input": null,
+  "missing": null,
+  "calc_result": null,
+  "calls": [
+   "llm",
+   "decisions"
+  ]
+ },
+ {
+  "label": "넘김 · 애매함",
+  "question": "그때 낸 거 처리됐어요?",
+  "route": "OUT_OF_SCOPE",
+  "confidence": 0.2,
+  "reason": "무엇을 제출했는지와 어떤 처리를 묻는지 구체적인 대상이 없어 범주를 판단하기 어렵다.",
+  "personal": false,
+  "action": "ESCALATE",
+  "final_action": "ESCALATE",
+  "escalate_reason": "LOW_CONFIDENCE",
+  "message": "어떤 내용을 물으시는지 정확히 알기 어려워요. 정확한 안내를 위해 운영 매니저에게 연결해 드릴게요. 디스코드 DM으로 운영 매니저가 답변드립니다.",
+  "chapters": null,
+  "has_evidence": null,
+  "citations": null,
+  "calc_input": null,
+  "missing": null,
+  "calc_result": null,
+  "calls": [
+   "llm",
+   "decisions"
+  ]
+ },
+ {
+  "label": "넘김 · 규정에 없음",
+  "question": "가산 강의장 근처에 주차할 곳 있어요?",
+  "route": "ATTENDANCE",
+  "confidence": 0.98,
+  "reason": "가산 강의장 주변 주차 가능 여부는 수업 장소와 관련된 과정 운영 정보에 해당합니다.",
+  "personal": false,
+  "action": "HANDLE",
+  "final_action": "ESCALATE",
+  "escalate_reason": "NO_EVIDENCE",
+  "message": "운영 규정에서 확인되지 않는 내용이라 답을 지어내지 않을게요. 정확한 안내를 위해 운영 매니저에게 연결해 드릴게요. 디스코드 DM으로 운영 매니저가 답변드립니다.",
+  "chapters": [
+   "0",
+   "1",
+   "2",
+   "3"
+  ],
+  "has_evidence": false,
+  "citations": [],
+  "calc_input": null,
+  "missing": null,
+  "calc_result": null,
+  "calls": [
+   "llm",
+   "decisions",
+   "answer_llm"
+  ]
+ },
+ {
+  "label": "범위 밖",
+  "question": "LangGraph에서 조건 분기 노드는 어떻게 만들어요?",
+  "route": "OUT_OF_SCOPE",
+  "confidence": 0.99,
+  "reason": "LangGraph의 조건 분기 노드 구현 방법을 묻는 수업 내용·코드 관련 질문이다.",
+  "personal": false,
+  "action": "GUIDE",
+  "final_action": "GUIDE",
+  "escalate_reason": null,
+  "message": "이 챗봇은 3기 운영 관련 질문(출결·일정, 출석 계산, 공가·휴가, 장려금·카드·고용형태)에만 답할 수 있어요. 수업 내용 같은 학습 문의는 퍼실리테이터에게, 국민취업지원제도는 고용센터에, 다른 기수 모집은 과정 홈페이지에서 확인해 주세요. LMS·ZEP·Claude 같은 도구 사용법은 노션의 도구 안내 페이지를 봐 주세요. 운영 관련 질문이 있으면 구체적으로 적어 주세요.",
+  "chapters": null,
+  "has_evidence": null,
+  "citations": null,
+  "calc_input": null,
+  "missing": null,
+  "calc_result": null,
+  "calls": [
+   "llm",
+   "decisions"
+  ]
+ }
+]
