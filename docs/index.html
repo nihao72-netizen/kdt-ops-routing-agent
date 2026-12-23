@@ -245,7 +245,7 @@ flowchart TD
 
     <h3>하지 않을 것</h3>
     <ul class="plain">
-      <li>노션 실시간 연동, HRD-Net 실제 출결 조회, 이전 대화 기억(멀티턴), 공개 배포</li>
+      <li>노션 실시간 연동, HRD-Net 실제 출결 조회, 이전 대화 기억(멀티턴), 누구나 쓰는 공개 배포(웹 데모는 비밀번호 잠금)</li>
       <li>수업 내용(개념·코드) 질문에 직접 답하기</li>
     </ul>
   </section>
@@ -1073,7 +1073,7 @@ flowchart LR
   <section class="panel active" id="p-demo" role="tabpanel" aria-labelledby="t-demo">
     <div class="panel-head"><h2>6. 데모 화면 + REPORT.md</h2><span class="badge b-done">완료</span><span class="sub">노트북 6단계 + 제출 · 파일: app.py, REPORT.md, README.md, docs/images/</span></div>
     <p>질문을 넣으면 분류부터 범주별 처리까지 전체 그래프를 한 번 돌리고, 답과 함께 <b>고른 범주, 확신도, 넘기기 여부, 처리에 쓴 근거</b>를 보여 주는 streamlit 화면입니다.
-      실행: <code>python -m streamlit run app.py</code> (이 컴퓨터에서만 열림, 키는 <code>.env</code>에서 읽음)</p>
+      실행: <code>python -m streamlit run app.py --server.address localhost</code> (이 컴퓨터에서만 열림, 키는 <code>.env</code>에서 읽음). 웹에 올린 화면은 비밀번호를 넣어야 쓸 수 있고, 한 번 접속에 질문 20개까지입니다.</p>
 
     <div class="grid2" style="margin-top:12px">
       <div class="card">
@@ -1120,6 +1120,7 @@ flowchart LR
         <li>저장소 첫 화면용 <code>README.md</code>를 더했습니다. 범주와 처리, holdout 결과, 실행 방법, 파일 구성을 담고 자세한 내용은 REPORT로 안내합니다.</li>
         <li>REPORT 7장 회고를 다듬고 초안 표시를 지웠습니다.</li>
         <li>공개 저장소 <code>nihao72-netizen/kdt-ops-routing-agent</code>를 만들어 올렸습니다. 커밋 작성자 이메일은 GitHub noreply 주소입니다. Issues가 켜져 있어 피어리뷰를 Issue로 받을 수 있습니다.</li>
+        <li>웹 데모용 비밀번호 잠금을 넣었습니다(<code>DEMO_PASSWORD</code>, 접속당 질문 20개). 비밀번호 설정이 없으면 localhost 접속만 엽니다. Streamlit Community Cloud 배포는 로그인이 필요해 직접 합니다.</li>
       </ul>
     </div>
   </section>

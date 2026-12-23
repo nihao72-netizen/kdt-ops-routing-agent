@@ -67,7 +67,7 @@ pip install -r requirements.txt
 cp .env.example .env              # Windows: copy .env.example .env
                                   # .env를 열어 OPENAI_API_KEY= 뒤에 키를 적는다
 
-python -m streamlit run app.py    # 데모 화면 (이 컴퓨터에서만 열림)
+python -m streamlit run app.py --server.address localhost   # 데모 화면 (이 컴퓨터에서만 열림)
 
 python evaluate.py router         # 라우터 채점 (dev)
 python evaluate.py process --tag mine   # 전체 그래프 채점 (dev)
@@ -76,6 +76,21 @@ python evaluate.py grade --tag mine     # 답변 내용 채점
 ```
 
 holdout 채점은 `--final`을 붙여야만 돌아갑니다. 이미 한 번 측정했고, 결과는 `results/*_holdout.csv`에 있습니다.
+
+## 웹 데모 (비밀번호 잠금)
+
+데모는 운영자의 API 키로 모델을 부르므로, 웹에 올린 화면은 비밀번호를 넣어야 쓸 수 있습니다.
+
+- **비밀번호가 설정돼 있으면** 어디서 접속하든 비밀번호를 묻습니다. 한 번 접속에 보낼 수 있는 질문은 `DEMO_MAX_QUESTIONS`개(기본 20)입니다.
+- **비밀번호 설정이 없으면** 내 컴퓨터(`localhost`)로 들어온 접속만 엽니다. 다른 주소로 들어오면 막습니다. 설정을 빠뜨려도 공개 주소에서 키가 쓰이지 않게 하려는 것입니다.
+
+Streamlit Community Cloud에 올릴 때는 저장소, 브랜치 `main`, 파일 `app.py`를 고르고 Advanced settings의 Secrets에 다음을 넣습니다.
+
+```toml
+OPENAI_API_KEY = "키"
+DEMO_PASSWORD = "데모 비밀번호"
+DEMO_MAX_QUESTIONS = "20"
+```
 
 ## 파일 구성
 
@@ -97,4 +112,4 @@ holdout 채점은 `--final`을 붙여야만 돌아갑니다. 이미 한 번 측�
 
 - 평가셋은 LLM으로 만든 **합성 질문**입니다. 실제 수강생 질문이 아닙니다.
 - `data/manual.md`는 3기 운영 공지와 국민내일배움카드 운영규정(고용노동부 고시)을 **다시 정리한 요약본**입니다. 공식 문서가 아니므로 실제 출결이나 장려금 판단에 쓰면 안 됩니다. 사람 이름, 내부 링크, 신청서 주소는 넣지 않았습니다.
-- API 키는 `.env`에만 두며 `.env`는 저장소에 올라가지 않습니다. 데모는 키를 쓰므로 `localhost`에서만 열리게 설정했습니다(`.streamlit/config.toml`).
+- API 키는 내 컴퓨터에서는 `.env`, 웹에서는 Streamlit Secrets에만 둡니다. `.env`와 `.streamlit/secrets.toml`은 저장소에 올라가지 않습니다.

@@ -1,10 +1,16 @@
 """6단계 데모 화면. 질문을 넣으면 agent.py의 전체 그래프(분류 → 넘기기 판단 → 범주별 처리)를 한 번 돌리고,
 답과 함께 고른 범주, 확신도, 넘기기 여부, 처리에 쓴 근거를 보여 준다.
 
-실행:  python -m streamlit run app.py
+실행:  python -m streamlit run app.py --server.address localhost
 주소에 ?q=질문 을 붙이면 그 질문으로 바로 실행한다(캡처용).
-API 키는 프로젝트 폴더의 .env(OPENAI_API_KEY=...)에서 읽는다. 화면과 코드에 키를 적지 않는다.
+API 키는 프로젝트 폴더의 .env(OPENAI_API_KEY=...)나, 웹에 올렸을 때는 Streamlit Secrets에서 읽는다.
+화면과 코드에 키를 적지 않는다.
+
+잠금: 웹 데모는 운영자의 API 키를 쓰므로 비밀번호(DEMO_PASSWORD)를 넣어야 질문을 보낼 수 있다.
+- 비밀번호가 설정돼 있으면 어디서 접속하든 묻는다. 한 번 접속에 보낼 수 있는 질문은 DEMO_MAX_QUESTIONS개(기본 20)다.
+- 비밀번호가 없으면 내 컴퓨터(localhost)에서만 열린다. 다른 주소로 접속하면 막는다(설정을 빠뜨려도 열리지 않게).
 """
+import hmac
 import os
 import re
 import time
@@ -16,6 +22,34 @@ import agent
 
 ROUTER = agent.DEFAULT_ROUTER
 THRESHOLD = agent.THRESHOLDS[ROUTER]
+
+
+def secret(name: str) -> str:
+    """환경 변수(.env 포함)를 먼저 보고, 없으면 Streamlit Secrets(웹에 올린 경우)를 본다."""
+    value = os.environ.get(name, "")
+    if value:
+        return value
+    try:
+        return str(st.secrets.get(name, "") or "")
+    except Exception:  # 내 컴퓨터에는 secrets.toml이 없다
+        return ""
+
+
+def from_localhost() -> bool:
+    """브라우저가 이 컴퓨터 주소(localhost)로 접속했는지."""
+    host = (st.context.headers.get("host") or "").strip().lower()
+    host = host[1:host.find("]")] if host.startswith("[") else host.split(":")[0]  # 포트를 뗀다. [::1]:8501 → ::1
+    return host in ("localhost", "127.0.0.1", "::1")
+
+
+if not os.environ.get("OPENAI_API_KEY") and secret("OPENAI_API_KEY"):
+    os.environ["OPENAI_API_KEY"] = secret("OPENAI_API_KEY")  # agent.client()가 처음 쓸 때 읽는다
+PASSWORD = secret("DEMO_PASSWORD")
+try:
+    MAX_QUESTIONS = max(1, int(secret("DEMO_MAX_QUESTIONS") or 20))
+except ValueError:
+    MAX_QUESTIONS = 20
+LIMITED = bool(PASSWORD)  # 비밀번호를 건 데모만 질문 수를 센다
 
 # 평가셋에 없는 질문으로 새로 썼다(평가 결과와 섞이지 않게).
 EXAMPLES = {
@@ -194,12 +228,35 @@ def show_evidence(s: dict, path: list):
             st.json(h)
 
 
+def lock_screen() -> None:
+    """비밀번호를 맞히기 전에는 여기서 멈춘다. 통과하면 아무것도 그리지 않고 돌아간다."""
+    if not PASSWORD:
+        if from_localhost():
+            return  # 내 컴퓨터에서 비밀번호 없이 쓰는 경우
+        st.error("이 주소에서는 비밀번호 설정(DEMO_PASSWORD)이 있어야 데모를 쓸 수 있습니다.")
+        st.stop()
+    if st.session_state.get("unlocked"):
+        return
+    st.info("이 데모는 운영자의 API 키로 모델을 부릅니다. 비밀번호를 받은 분만 쓸 수 있어요.")
+    with st.form("unlock"):
+        typed = st.text_input("비밀번호", type="password")
+        entered = st.form_submit_button("들어가기", type="primary")
+    if entered:
+        if hmac.compare_digest(typed.encode(), PASSWORD.encode()):
+            st.session_state["unlocked"] = True
+            st.rerun()
+        time.sleep(1)  # 마구 넣어 보기를 늦춘다
+        st.error("비밀번호가 맞지 않습니다.")
+    st.stop()
+
+
 # ───────────────────────── 화면 ─────────────────────────
 st.set_page_config(page_title="KDT 3기 운영 질문 도우미 · 데모", layout="wide")
 st.title("KDT 3기 운영 질문 도우미")
 st.caption("출결·일정 / 내 출석 계산 / 공가·휴가 / 장려금·카드·고용형태로 나눠 범주마다 다른 규정 장이나 도구로 답합니다. "
            "애매하거나 개인 사정이 걸리거나 규정에 근거가 없으면 운영 매니저에게 넘깁니다. "
            "학습용 데모이며, 규정 문서는 운영 공지와 고시를 다시 정리한 요약본입니다.")
+lock_screen()
 
 with st.sidebar:
     st.subheader("예시 질문")
@@ -211,6 +268,7 @@ with st.sidebar:
     st.divider()
     st.caption(f"라우터: ③ LLM 범주 + Decisions 개인 사정 · 확신도 기준 {THRESHOLD}")
     st.caption(f"분류 {agent.MODEL} · Decisions {agent.DECISION_MODEL} · 답변 {agent.ANSWER_MODEL}")
+    remaining_box = st.empty()  # 남은 질문 수는 실행이 끝난 뒤 채운다
 
 if "q" in st.query_params and "from_query" not in st.session_state:
     st.session_state["question"] = st.query_params["q"]
@@ -223,17 +281,25 @@ with st.form("ask"):
 
 if sent or st.session_state.pop("go", False):
     question = st.session_state.get("question", "").strip()
+    used = st.session_state.get("used", 0)
     if not os.environ.get("OPENAI_API_KEY"):
-        st.error("API 키가 없습니다. 프로젝트 폴더의 .env에 OPENAI_API_KEY를 넣고 다시 실행해 주세요.")
+        st.error("API 키가 없습니다. 프로젝트 폴더의 .env(웹에서는 Streamlit Secrets)에 OPENAI_API_KEY를 넣고 다시 실행해 주세요.")
     elif not question:
         st.warning("질문을 입력해 주세요.")
+    elif LIMITED and used >= MAX_QUESTIONS:
+        st.warning(f"이번 접속에서 보낼 수 있는 질문 {MAX_QUESTIONS}개를 모두 썼습니다. 운영자의 API 비용을 아끼려는 제한입니다.")
     else:
+        if LIMITED:
+            st.session_state["used"] = used + 1  # 모델을 부르기 전에 센다(오류가 나도 호출은 일어났을 수 있다)
         try:
             with st.spinner("분류하고 처리하는 중..."):
                 st.session_state["result"] = (question, *run(question))
         except Exception as e:  # 화면에서 원인을 바로 볼 수 있게 한다
             st.session_state.pop("result", None)
             st.error(f"실행 중 오류가 났습니다: {type(e).__name__}: {e}")
+
+if LIMITED:
+    remaining_box.caption(f"이번 접속에서 남은 질문: {MAX_QUESTIONS - st.session_state.get('used', 0)} / {MAX_QUESTIONS}")
 
 if "result" in st.session_state:
     question, s, path, seconds = st.session_state["result"]

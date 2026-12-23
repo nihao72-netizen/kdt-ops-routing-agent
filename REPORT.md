@@ -28,7 +28,7 @@
   - 두 자료가 충돌하면 노션을 따랐다. 예: 국취제와 장려금 중복 수급.
   - 이름, 내부 링크, 구글폼 주소는 넣지 않았다.
 - **계산 데이터:** `data/schedule.json`. 3기 단위기간 6개의 훈련일수(23/20/21/20/19/17일)와 출석 규칙(지각 3번 = 결석 1일, 출석률 80% 이상이면 장려금, 단위기간 결석 50% 이상이면 제적 등)이 들어 있다.
-- **하지 않은 것:** 노션 실시간 연동, 실제 출결 시스템 조회(사용자가 말한 숫자로만 계산), 이전 대화 기억, 공개 배포, 수업 내용(개념·코드) 질문에 답하기.
+- **하지 않은 것:** 노션 실시간 연동, 실제 출결 시스템 조회(사용자가 말한 숫자로만 계산), 이전 대화 기억, 누구나 쓸 수 있는 공개 배포(웹 데모는 비밀번호 잠금을 걸었다), 수업 내용(개념·코드) 질문에 답하기.
 
 ---
 
@@ -434,9 +434,18 @@ flowchart LR
 
 ### 만든 방식
 
-- **streamlit** 한 파일(`app.py`)로 만들었다. 실행: `python -m streamlit run app.py`
+- **streamlit** 한 파일(`app.py`)로 만들었다. 실행: `python -m streamlit run app.py --server.address localhost`
 - 화면은 `agent.build()`로 만든 그래프를 그대로 부른다. `stream_mode="updates"`로 돌려 지나간 노드 순서를 모은다. 평가에 쓴 코드와 데모가 같은 경로를 탄다.
-- `.streamlit/config.toml`에서 서버를 `localhost`에만 열었다. 데모가 내 API 키를 쓰기 때문이다. 키는 `.env`에서 읽고 화면과 코드에 적지 않는다.
+- 데모는 내 API 키를 쓴다. 키는 내 컴퓨터에서는 `.env`, 웹에서는 Streamlit Secrets에서 읽고 화면과 코드에 적지 않는다.
+- 웹(Streamlit Community Cloud)에 올린 화면은 **비밀번호 잠금**을 걸었다.
+  - 비밀번호(`DEMO_PASSWORD`)를 넣어야 질문을 보낼 수 있고, 한 번 접속에 질문은 20개까지다.
+  - 비밀번호 설정이 없으면 `localhost`로 들어온 접속만 연다. 설정을 빠뜨려도 공개 주소에서 키가 쓰이지 않게 하려는 것이다.
+  - streamlit `AppTest`로 다섯 가지를 확인했다.
+    - 비밀번호 없이 다른 주소로 들어오면 막힘
+    - 잠금 화면
+    - 틀린 비밀번호
+    - 맞는 비밀번호
+    - 질문 수 상한
 
 ### 구성하면서 신경 쓴 부분
 
@@ -519,7 +528,7 @@ python evaluate.py router                         # 라우터 채점 (dev)
 python evaluate.py process --tag v4               # 전체 그래프 채점 (dev)
 python evaluate.py grader-check                   # 모범 답안으로 채점기 검증
 python evaluate.py grade --tag v4                 # 답변 내용 채점
-python -m streamlit run app.py                    # 데모 화면
+python -m streamlit run app.py --server.address localhost   # 데모 화면
 ```
 
 | 파일 | 내용 |
