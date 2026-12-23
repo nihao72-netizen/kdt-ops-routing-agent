@@ -1071,7 +1071,7 @@ flowchart LR
 
   <!-- ═════════════ 6. 데모 + REPORT ═════════════ -->
   <section class="panel active" id="p-demo" role="tabpanel" aria-labelledby="t-demo">
-    <div class="panel-head"><h2>6. 데모 화면 + REPORT.md</h2><span class="badge b-done">완료 · 회고는 내 말로 다듬기</span><span class="sub">노트북 6단계 + 제출 · 파일: app.py, REPORT.md, docs/images/</span></div>
+    <div class="panel-head"><h2>6. 데모 화면 + REPORT.md</h2><span class="badge b-done">완료</span><span class="sub">노트북 6단계 + 제출 · 파일: app.py, REPORT.md, README.md, docs/images/</span></div>
     <p>질문을 넣으면 분류부터 범주별 처리까지 전체 그래프를 한 번 돌리고, 답과 함께 <b>고른 범주, 확신도, 넘기기 여부, 처리에 쓴 근거</b>를 보여 주는 streamlit 화면입니다.
       실행: <code>python -m streamlit run app.py</code> (이 컴퓨터에서만 열림, 키는 <code>.env</code>에서 읽음)</p>
 
@@ -1097,7 +1097,7 @@ flowchart LR
           <tr><td>4. 측정 결과</td><td>라우터 7종 점수와 혼동 행렬, 고친 기록, holdout, 채점기 검증, 실패 원인</td><td><span class="badge b-done">완료</span></td></tr>
           <tr><td>5. 전체 구조도</td><td>Mermaid 그래프, 범주별 예시 6개, 넘김 예시 4개</td><td><span class="badge b-done">완료</span></td></tr>
           <tr><td>6. 데모 화면</td><td>만든 방식, 신경 쓴 부분, 캡처 5장</td><td><span class="badge b-done">완료</span></td></tr>
-          <tr><td>7. 회고</td><td>작업 기록으로 쓴 초안</td><td><span class="badge b-now">내 말로 다듬기</span></td></tr>
+          <tr><td>7. 회고</td><td>가장 공들인 부분, 이번에 배운 것(dev 0.924 → holdout 0.812, 흔들림 폭, 확신도만으로는 못 넘김), 앞으로 고칠 부분</td><td><span class="badge b-done">완료</span></td></tr>
         </table></div>
       </div>
     </div>
@@ -1117,7 +1117,9 @@ flowchart LR
         <li>git 저장소를 만들고(브랜치 <code>main</code>) 첫 커밋을 했습니다. 제출 파일 6개를 포함해 파일 66개가 들어 있습니다.</li>
         <li>올리지 않는 것(<code>.gitignore</code>): <code>.env</code>, <code>docs/intent/</code> 의도 문서(노션 내부 링크), 과제 노트북, 어제 실습 정리, 고시 원문(PDF, hwpx), <code>docs/sources/</code>.</li>
         <li>커밋 전에 올라갈 파일만 다시 검사했습니다. 키 모양 문자열, 키 값을 넣은 줄, 내 컴퓨터 경로, 이메일·전화번호가 없습니다.</li>
-        <li>남은 일: REPORT 7장 회고를 내 말로 다듬어 커밋 → GitHub에 빈 저장소 만들기 → 연결하고 올리기(push).</li>
+        <li>저장소 첫 화면용 <code>README.md</code>를 더했습니다. 범주와 처리, holdout 결과, 실행 방법, 파일 구성을 담고 자세한 내용은 REPORT로 안내합니다.</li>
+        <li>REPORT 7장 회고를 다듬고 초안 표시를 지웠습니다.</li>
+        <li>남은 일: GitHub에 빈 저장소 만들기 → 연결하고 올리기(push).</li>
       </ul>
     </div>
   </section>
